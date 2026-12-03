@@ -5,7 +5,7 @@
  * Variables: ALLOWED_ORIGIN, TELEGRAM_CHAT_ID, TELEGRAM_TOPIC_ID
  * Secrets: VAULT_PASSWORD, SESSION_SECRET, TELEGRAM_BOT_TOKEN
  */
-const VERSION = "1.6.0";;
+const VERSION = "1.7.0";;
 const MAX_FILE = 20 * 1024 * 1024;
 const SESSION_TTL = 30 * 24 * 60 * 60;
 
@@ -63,7 +63,7 @@ async function telegramUpload(env, file, folder) {
   form.append("caption", ("PERSONAL VAULT\nFolder: " + (folder || "/")).slice(0,900));
   const r = await fetch("https://api.telegram.org/bot"+env.TELEGRAM_BOT_TOKEN+"/sendDocument",{method:"POST",body:form});
   const j = await r.json().catch(()=>null);
-  if (!r.ok || !j?.ok) throw new Error(j?.description || "Telegram upload failed");
+  if (!r.ok || !j?.ok) { const error=new Error(j?.description || "Telegram upload failed"); error.retryAfter=Number(j?.parameters?.retry_after||0); error.telegramErrorCode=Number(j?.error_code||r.status); throw error; }
   return j.result;
 }
 async function api(req, env) {
@@ -202,7 +202,7 @@ async function api(req, env) {
       const saved=await env.DB.prepare(`INSERT INTO project_files(folder_id,original_filename,relative_path,telegram_file_id,telegram_file_unique_id,telegram_chat_id,telegram_message_id,message_thread_id,mime_type,file_size,caption,status,ai_status,uploaded_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,'stored','pending',CURRENT_TIMESTAMP)`)
         .bind(folderId,relativeName,relative,doc.file_id,doc.file_unique_id||null,String(msg.chat.id),msg.message_id,msg.message_thread_id||Number(env.TELEGRAM_TOPIC_ID),doc.mime_type||file.type||"application/octet-stream",doc.file_size||file.size,String(form.get("caption")||"").slice(0,500)).run();
       return reply({ok:true,id:saved.meta?.last_row_id||null,filename:cleanName(file.name),telegram_message_id:msg.message_id});
-    } catch(e) { console.error("upload",e); return reply({error:e.message||"Upload failed"},502); }
+    } catch(e) { console.error("upload",e); if(e.retryAfter>0)return reply({error:e.message||"Telegram rate limit",retry_after:e.retryAfter,telegram_error_code:e.telegramErrorCode||429},429); return reply({error:e.message||"Upload failed"},502); }
   }
   const deleteMatch=u.pathname.match(/^\/api\/files\/(\d+)\/delete$/);
   if(m==="POST"&&deleteMatch){
