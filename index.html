@@ -250,7 +250,7 @@ async function loadFolders(){
    if(hasChildren&&expandedFolders.has(path))renderBranch(path,depth+1);
   });
  };
- renderBranch(rootPath);
+ renderBranch("");
  if(!allFolders.length)grid.innerHTML='<div class="empty">No folders yet. Create a year folder or upload a project.</div>';
  const sel=$("targetFolder"),current=sel.value;
  sel.innerHTML='<option value="">Root folder</option>'+allFolders.map(f=>'<option value="'+esc(f.folder_path)+'">'+esc(f.folder_path)+'</option>').join("");
