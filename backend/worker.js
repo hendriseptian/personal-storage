@@ -106,12 +106,46 @@ async function api(req, env) {
     if (!path) return reply({error:"Root folder tidak dapat dihapus."},400);
     const folder=await env.DB.prepare("SELECT id,folder_path FROM project_folders WHERE folder_path=?").bind(path).first();
     if(!folder) return reply({error:"Folder tidak ditemukan."},404);
-    const child=await env.DB.prepare("SELECT folder_path FROM project_folders WHERE folder_path LIKE ? AND folder_path<>? LIMIT 1").bind(path+"/%",path).first();
-    if(child) return reply({error:"Folder masih memiliki subfolder. Hapus subfolder terlebih dahulu."},409);
-    const files=await env.DB.prepare("SELECT COUNT(*) n FROM project_files WHERE folder_id=?").bind(folder.id).first();
-    if(Number(files?.n||0)>0) return reply({error:"Folder masih berisi file. Hapus atau pindahkan file terlebih dahulu."},409);
-    await env.DB.prepare("DELETE FROM project_folders WHERE id=?").bind(folder.id).run();
-    return reply({ok:true,message:"Folder kosong berhasil dihapus.",path});
+    const descendants=await env.DB.prepare("SELECT id,folder_path FROM project_folders WHERE folder_path=? OR folder_path LIKE ? ORDER BY LENGTH(folder_path) DESC").bind(path,path+"/%").all();
+    const folderRows=descendants.results||[];
+    const folderIds=folderRows.map(x=>x.id);
+    if(!folderIds.length)return reply({error:"Folder tidak ditemukan."},404);
+    const placeholders=folderIds.map(()=>"?").join(",");
+    const filesResult=await env.DB.prepare("SELECT id,telegram_chat_id,telegram_message_id,original_filename,folder_id FROM project_files WHERE folder_id IN ("+placeholders+") ORDER BY id").bind(...folderIds).all();
+    const fileRows=filesResult.results||[];
+    let deletedFiles=0; const failed=[];
+    for(const row of fileRows){
+      try{
+        const tgResponse=await fetch("https://api.telegram.org/bot"+env.TELEGRAM_BOT_TOKEN+"/deleteMessage",{
+          method:"POST",headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({chat_id:row.telegram_chat_id,message_id:row.telegram_message_id})
+        });
+        const tg=await tgResponse.json().catch(()=>null);
+        if(!tgResponse.ok||!tg?.ok)throw new Error(tg?.description||"Telegram menolak penghapusan pesan.");
+        await env.DB.prepare("DELETE FROM project_files WHERE id=?").bind(row.id).run();
+        deletedFiles++;
+      }catch(e){
+        failed.push({filename:row.original_filename,error:e.message||"Delete failed"});
+      }
+    }
+    let deletedFolders=0;
+    for(const f of folderRows){
+      const remaining=await env.DB.prepare("SELECT COUNT(*) n FROM project_files WHERE folder_id=?").bind(f.id).first();
+      const child=await env.DB.prepare("SELECT COUNT(*) n FROM project_folders WHERE parent_id=?").bind(f.id).first();
+      if(Number(remaining?.n||0)===0&&Number(child?.n||0)===0){
+        await env.DB.prepare("DELETE FROM project_folders WHERE id=?").bind(f.id).run();
+        deletedFolders++;
+      }
+    }
+    const complete=failed.length===0;
+    return reply({
+      ok:complete,
+      message:complete
+        ?"Folder dan seluruh isinya berhasil dihapus."
+        :"Sebagian file gagal dihapus dari Telegram. File yang gagal dan folder induknya tetap dipertahankan.",
+      path,deleted_files:deletedFiles,deleted_folders:deletedFolders,
+      failed_files:failed.length,failures:failed.slice(0,30)
+    },complete?200:207);
   }
   if (m==="GET" && u.pathname==="/api/files") {
     const q=(u.searchParams.get("q")||"").slice(0,150), folder=(u.searchParams.get("folder")||"").slice(0,500);
