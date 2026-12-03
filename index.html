@@ -105,7 +105,22 @@ tbody tr:hover{background:#1a2736}
  .explorer-toolbar{align-items:stretch}
  .explorer-breadcrumb{flex-basis:100%;order:5}
 }
-</style></head>
+/* Hierarchical year/project Explorer */
+#folderPanel .panel-head h2{font-size:13px}
+#folderGrid{display:block!important;max-height:calc(100vh - 230px);overflow:auto;padding:4px 0}
+.tree-node{display:flex;align-items:center;gap:5px;min-height:29px;padding:3px 5px;border-radius:5px;color:#d4deeb;font-size:12px}
+.tree-node:hover{background:#1c2a3b}.tree-node.active{background:#203b5d;color:#fff}
+.tree-toggle{width:17px;height:20px;border:0;background:transparent;color:#8da6c6;padding:0;flex:none}
+.tree-toggle.spacer{visibility:hidden}
+.tree-label{display:flex;align-items:center;gap:7px;flex:1;min-width:0;border:0;background:transparent;color:inherit;text-align:left;padding:2px}
+.tree-label span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tree-count{font-size:10px;color:#7f93ad;white-space:nowrap}
+.tree-delete{border:0;background:transparent;color:#d88989;padding:2px 5px;opacity:.25}
+.tree-node:hover .tree-delete{opacity:1}
+.folder-entry{cursor:pointer}.folder-entry:hover{background:#1b2a3c}
+.folder-entry td:first-child{color:#e8eef8;font-weight:600}
+.folder-entry .folder-entry-icon{font-size:17px;margin-right:8px}
+#fileTable tr.folder-entry td{border-bottom:1px solid #26313d}</style></head>
 <body>
 <div class="app">
 <aside class="sidebar">
@@ -137,7 +152,7 @@ tbody tr:hover{background:#1a2736}
   <div class="stat"><div class="stat-top"><span>AI processed</span><span class="stat-icon">✧</span></div><div class="stat-value" id="aiProcessed">—</div><div class="stat-note">AI classification status</div></div>
  </div>
  <div class="grid-main"><div>
-  <section class="panel" id="folderPanel"><div class="panel-head"><h2>Folders & subfolders</h2><div style="display:flex;gap:12px;align-items:center"><button class="btn" id="createFolderBtn" type="button">＋ New folder</button><a href="#" id="refreshFolders">Refresh</a></div></div><div class="folder-grid" id="folderGrid"><div class="empty">Loading folders…</div></div></section>
+  <section class="panel" id="folderPanel"><div class="panel-head"><h2>Folder navigation</h2><div style="display:flex;gap:12px;align-items:center"><button class="btn" id="createFolderBtn" type="button">＋ New folder</button><a href="#" id="refreshFolders">Refresh</a></div></div><div class="folder-grid" id="folderGrid"><div class="empty">Loading folders…</div></div></section>
   <section class="panel" id="filesPanel" style="margin-top:16px"><div class="panel-head"><h2 id="fileHeading">Recent files</h2><span class="tag" id="fileCountTag">Live D1 data</span></div>
    <div class="search-row"><div class="search"><span>⌕</span><input id="searchInput" type="search" placeholder="Search filename or folder..."></div><button class="btn" id="clearSearch">Clear</button></div>
    <div class="table-wrap"><table><thead><tr><th>File name</th><th>Folder</th><th>Size</th><th>Uploaded</th><th>Status</th><th>Action</th></tr></thead><tbody id="fileTable"><tr><td colspan="6"><div class="empty">Loading files…</div></td></tr></tbody></table></div>
@@ -162,6 +177,8 @@ const API_BASE = "https://personal-vault-api.hendriseptian25.workers.dev";
 let token = localStorage.getItem("pv_token") || sessionStorage.getItem("pv_token") || "";
 let selectedFiles = [];
 let activeFolder = "";
+let allFolders = [];
+const expandedFolders = new Set();
 let searchTimer;
 const $ = id => document.getElementById(id);
 const fmtBytes = n => {n=Number(n)||0;if(n<1024)return n+" B";if(n<1048576)return (n/1024).toFixed(1)+" KB";if(n<1073741824)return (n/1048576).toFixed(2)+" MB";return (n/1073741824).toFixed(2)+" GB"};
@@ -176,11 +193,48 @@ $("logoutBtn").addEventListener("click",()=>logout());
 async function initialize(){try{await loadDashboard();$("connectionStatus").textContent="● Backend connected";$("connectionStatus").classList.add("ok");}catch(e){$("connectionStatus").textContent="● Connection error";$("connectionStatus").classList.remove("ok");toast(e.message,true);}}
 async function loadDashboard(){await Promise.all([loadStats(),loadFolders(),loadFiles()]);}
 async function loadStats(){const s=await api("/api/stats");$("totalFiles").textContent=s.total_files??0;$("totalFolders").textContent=s.total_folders??0;$("storageUsed").textContent=fmtBytes(s.storage_bytes);$("aiProcessed").textContent=s.ai_processed??0;}
-async function loadFolders(){const r=await api("/api/folders");const folders=r.folders||[];const grid=$("folderGrid");grid.innerHTML="";const icons=["📁","⚙️","💻","📄","🖼️","📚","🗄️"];if(!folders.length){grid.innerHTML='<div class="empty">Belum ada folder.</div>';}folders.forEach((f,i)=>{const depth=Math.max(0,String(f.folder_path||"").split("/").length-1);const card=document.createElement("div");card.className="folder folder-card";card.style.marginLeft=Math.min(depth*10,30)+"px";card.innerHTML='<div class="folder-icon">'+icons[i%icons.length]+'</div><strong>'+(depth?'<span class="folder-depth">↳</span>':'')+esc(f.folder_name)+'</strong><span class="folder-path">'+esc(f.folder_path)+'</span><small>'+esc(f.file_count||0)+' files</small><div style="display:flex;gap:6px;margin-top:10px"><button class="btn open-folder" type="button" style="padding:6px 9px;font-size:11px">Open</button><button class="btn danger remove-folder" type="button" style="padding:6px 9px;font-size:11px">Delete</button></div>';card.querySelector(".open-folder").addEventListener("click",e=>{e.stopPropagation();openFolder(f.folder_path);});card.querySelector(".remove-folder").addEventListener("click",e=>{e.stopPropagation();deleteFolder(f.folder_path);});card.addEventListener("click",()=>openFolder(f.folder_path));grid.append(card);});renderExplorerBreadcrumb();const sel=$("targetFolder");const current=sel.value;sel.innerHTML='<option value="">Root folder</option>'+folders.map(f=>'<option value="'+esc(f.folder_path)+'">'+esc(f.folder_path)+'</option>').join("");if([...sel.options].some(o=>o.value===current))sel.value=current;}
+async function loadFolders(){
+ const r=await api("/api/folders");allFolders=r.folders||[];
+ const grid=$("folderGrid");grid.innerHTML="";
+ const childrenOf=parent=>allFolders.filter(f=>{const p=String(f.folder_path||"").split("/");return p.length===(parent?parent.split("/").length+1:1)&&p.slice(0,-1).join("/")===parent;});
+ const renderBranch=(parent,depth=0)=>{
+  childrenOf(parent).forEach(f=>{
+   const path=f.folder_path,children=childrenOf(path),hasChildren=children.length>0;
+   const row=document.createElement("div");row.className="tree-node"+(activeFolder===path?" active":"");row.style.paddingLeft=(5+depth*15)+"px";
+   const toggle=document.createElement("button");toggle.className="tree-toggle"+(hasChildren?"":" spacer");toggle.type="button";toggle.textContent=hasChildren?(expandedFolders.has(path)?"▾":"▸"):"·";
+   toggle.addEventListener("click",e=>{e.stopPropagation();if(!hasChildren)return;if(expandedFolders.has(path))expandedFolders.delete(path);else expandedFolders.add(path);loadFolders();});
+   const label=document.createElement("button");label.className="tree-label";label.type="button";label.innerHTML='<span>📁</span><span>'+esc(f.folder_name)+'</span>';label.title=path;label.addEventListener("click",()=>openFolder(path));
+   const count=document.createElement("span");count.className="tree-count";count.textContent=String(f.file_count||0);
+   const del=document.createElement("button");del.className="tree-delete";del.type="button";del.textContent="×";del.title="Delete empty folder";del.addEventListener("click",e=>{e.stopPropagation();deleteFolder(path);});
+   row.append(toggle,label,count,del);grid.append(row);
+   if(hasChildren&&expandedFolders.has(path))renderBranch(path,depth+1);
+  });
+ };
+ renderBranch("");
+ if(!allFolders.length)grid.innerHTML='<div class="empty">No folders yet. Create a folder or upload a project folder.</div>';
+ const sel=$("targetFolder"),current=sel.value;
+ sel.innerHTML='<option value="">Root folder</option>'+allFolders.map(f=>'<option value="'+esc(f.folder_path)+'">'+esc(f.folder_path)+'</option>').join("");
+ if([...sel.options].some(o=>o.value===current))sel.value=current;
+ renderExplorerBreadcrumb();
+}
 function renderExplorerBreadcrumb(){const box=$("explorerBreadcrumb");if(!box)return;const parts=activeFolder?activeFolder.split("/"):[];box.innerHTML='<button type="button" data-path="">PERSONAL VAULT</button>'+parts.map((part,i)=>'<span>›</span><button type="button" data-path="'+esc(parts.slice(0,i+1).join("/"))+'">'+esc(part)+'</button>').join("");box.querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{activeFolder=b.dataset.path||"";$("targetFolder").value=activeFolder;renderExplorerBreadcrumb();loadFiles().catch(e=>toast(e.message,true));}));}
 function openFolder(path){activeFolder=path;renderExplorerBreadcrumb();$("targetFolder").value=path;$("fileHeading").textContent="Files · "+path;$("crumbView").textContent=path;$("pageTitle").textContent=path;$("pageSub").textContent="Folder contents · create subfolders, upload files, or delete items.";$("targetFolder").value=path;loadFiles().catch(e=>toast(e.message,true));}
 async function deleteFolder(path){if(!confirm("Hapus folder kosong \""+path+"\"? Folder yang masih berisi file atau subfolder tidak dapat dihapus."))return;try{const result=await api("/api/folders?path="+encodeURIComponent(path),{method:"DELETE"});if(activeFolder===path){activeFolder="";$("targetFolder").value="";$("fileHeading").textContent="Recent files";}await loadDashboard();toast(result.message||"Folder berhasil dihapus.");}catch(e){toast(e.message,true);}}
-async function loadFiles(){const q=$("searchInput").value.trim();const params=new URLSearchParams();if(q)params.set("q",q);if(activeFolder)params.set("folder",activeFolder);const r=await api("/api/files?"+params.toString());const rows=r.files||[];$("fileCountTag").textContent=rows.length+" files";const body=$("fileTable");if(!rows.length){body.innerHTML='<tr><td colspan="6"><div class="empty"><div style="font-size:25px">🗂️</div><strong>No files found</strong><br><span>Upload a file or change your search.</span></div></td></tr>';return;}body.innerHTML=rows.map(f=>'<tr><td><strong>'+esc(f.original_filename)+'</strong><br><span style="color:#7186a4;font-size:10px">'+esc(f.relative_path)+'</span></td><td>'+esc(f.folder_path||"Root")+'</td><td>'+fmtBytes(f.file_size)+'</td><td>'+esc(f.uploaded_at||"—")+'</td><td><span class="tag">'+esc(f.status||"stored")+'</span></td><td style="white-space:nowrap"><button class="btn download-btn" data-id="'+Number(f.id)+'">Download</button> <button class="btn danger delete-btn" data-id="'+Number(f.id)+'">Delete</button></td></tr>').join("");body.querySelectorAll(".download-btn").forEach(b=>b.addEventListener("click",()=>{const row=rows.find(f=>String(f.id)===b.dataset.id);downloadFile(b.dataset.id,row?.original_filename||"download",b);}));body.querySelectorAll(".delete-btn").forEach(b=>b.addEventListener("click",()=>deleteFile(b.dataset.id,b)));}
+async function loadFiles(){
+ const q=$("searchInput").value.trim(),params=new URLSearchParams();if(q)params.set("q",q);if(activeFolder)params.set("folder",activeFolder);
+ const r=await api("/api/files?"+params.toString()),rows=r.files||[];
+ const folderDepth=activeFolder?activeFolder.split("/").length:0;
+ const childFolders=allFolders.filter(f=>{const parts=String(f.folder_path||"").split("/");return parts.length===folderDepth+1&&parts.slice(0,-1).join("/")===activeFolder&&(!q||f.folder_name.toLowerCase().includes(q.toLowerCase()));});
+ $("fileCountTag").textContent=(childFolders.length+rows.length)+" items";
+ const body=$("fileTable");let html="";
+ childFolders.forEach(f=>{html+='<tr class="folder-entry" data-folder-path="'+esc(f.folder_path)+'"><td><span class="folder-entry-icon">📁</span>'+esc(f.folder_name)+'</td><td>'+esc(f.folder_path)+'</td><td>—</td><td>—</td><td><span class="tag">Folder</span></td><td>Open ›</td></tr>';});
+ rows.forEach(f=>{html+='<tr><td><strong>'+esc(f.original_filename)+'</strong><br><span style="color:#7186a4;font-size:10px">'+esc(f.relative_path)+'</span></td><td>'+esc(f.folder_path||"Root")+'</td><td>'+fmtBytes(f.file_size)+'</td><td>'+esc(f.uploaded_at||"—")+'</td><td><span class="tag">'+esc(f.status||"stored")+'</span></td><td style="white-space:nowrap"><button class="btn download-btn" data-id="'+Number(f.id)+'">Download</button> <button class="btn danger delete-btn" data-id="'+Number(f.id)+'">Delete</button></td></tr>';});
+ body.innerHTML=html||'<tr><td colspan="6"><div class="empty"><div style="font-size:25px">🗂️</div><strong>This folder is empty</strong><br><span>Create a subfolder or upload files here.</span></div></td></tr>';
+ body.querySelectorAll(".folder-entry").forEach(row=>row.addEventListener("click",()=>openFolder(row.dataset.folderPath)));
+ body.querySelectorAll(".download-btn").forEach(b=>b.addEventListener("click",()=>{const row=rows.find(f=>String(f.id)===b.dataset.id);downloadFile(b.dataset.id,row?.original_filename||"download",b);}));
+ body.querySelectorAll(".delete-btn").forEach(b=>b.addEventListener("click",()=>deleteFile(b.dataset.id,b)));
+ $("fileHeading").textContent=activeFolder||"PERSONAL VAULT";
+}
 async function deleteFile(id,button){
  const row=button.closest("tr");
  const filename=row?.querySelector("td strong")?.textContent||("file #"+id);
