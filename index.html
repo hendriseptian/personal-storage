@@ -219,7 +219,7 @@ tbody tr:hover{background:#1a2736}
    <section id="reportsPanel" class="hidden">
     <div class="panel-head"><h2>Upload failure reports</h2><div style="display:flex;gap:8px;align-items:center"><span class="tag" id="reportCount">0 reports</span><button class="btn" id="refreshReports" type="button">Refresh</button></div></div>
     <p class="sub" style="margin:0 0 12px">Daftar file yang gagal di-upload, termasuk file yang melebihi batas 20 MB. File duplikat yang dilewati tidak dihitung sebagai kegagalan.</p>
-    <div class="table-wrap"><table><thead><tr><th>Time</th><th>File / relative path</th><th>Destination</th><th>Reason</th><th>Status</th></tr></thead><tbody id="reportTable"><tr><td colspan="5"><div class="empty">Loading reports…</div></td></tr></tbody></table></div>
+    <div class="table-wrap"><table><thead><tr><th>Time</th><th>File / full path</th><th>Reason</th><th>Status</th></tr></thead><tbody id="reportTable"><tr><td colspan="5"><div class="empty">Loading reports…</div></td></tr></tbody></table></div>
    </section>
 
  </div><div class="right-stack">
@@ -362,7 +362,7 @@ async function loadReports(){
  const r=await api("/api/reports"),rows=r.reports||[];
  $("reportCount").textContent=rows.length+" reports";
  const body=$("reportTable");
- body.innerHTML=rows.map(x=>'<tr><td>'+esc(x.created_at||"—")+'</td><td><strong>'+esc(x.relative_path)+'</strong></td><td>'+esc(x.folder_path||"Root")+'</td><td class="report-error">'+esc(x.error_message)+'</td><td><span class="report-status">Failed</span></td></tr>').join("")||'<tr><td colspan="5"><div class="empty">Belum ada kegagalan upload. Semua file yang gagal akan tercatat di sini.</div></td></tr>';
+ body.innerHTML=rows.map(x=>'<tr><td>'+esc(x.created_at||"—")+'</td><td><strong>'+esc(x.relative_path)+'</strong></td><td class="report-error">'+esc(x.error_message)+'</td><td><span class="report-status">Failed</span></td></tr>').join("")||'<tr><td colspan="4"><div class="empty">Belum ada kegagalan upload. Semua file yang gagal akan tercatat di sini.</div></td></tr>';
 }
 async function logUploadFailure(file,folder,message){
  try{await api("/api/reports",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({relative_path:file.vaultRelativePath||file.webkitRelativePath||file.name,folder_path:folder||"",error_message:String(message||"Upload failed").slice(0,1500)})});}catch(e){console.error("Could not save upload report",e);}
