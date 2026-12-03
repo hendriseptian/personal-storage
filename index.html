@@ -135,6 +135,20 @@ tbody tr:hover{background:#1a2736}
 .explorer-toolbar{position:sticky;top:0;z-index:5;background:var(--bg);padding:9px 0}
 #fileHeading{overflow-wrap:anywhere}
 @media(max-width:800px){.grid-main{grid-template-columns:1fr!important;grid-template-rows:auto!important}#folderPanel{grid-column:1!important;grid-row:1!important;position:static;height:auto;min-height:0}#folderGrid{max-height:260px!important}#filesPanel{grid-column:1!important;grid-row:2!important}#uploadPanel{grid-column:1!important;grid-row:3!important}}
+/* Compact upload actions share the file-list toolbar; keep the content pane free */
+#uploadPanel{display:none!important}
+#filesPanel{grid-row:1 / span 2!important}
+#filesPanel .explorer-file-toolbar{display:flex;align-items:center;gap:8px;margin:0 0 12px;min-width:0}
+.explorer-file-toolbar .search{flex:0 1 62%;min-width:220px;max-width:62%}
+.explorer-file-toolbar .search input{height:40px}
+.explorer-file-toolbar .toolbar-spacer{flex:1;min-width:8px}
+.explorer-file-toolbar>#clearSearch{flex:none}
+.explorer-file-toolbar>#explorerUploadFiles,.explorer-file-toolbar>#explorerUploadFolder,.explorer-file-toolbar>#startUpload{flex:none;white-space:nowrap;height:40px}
+#selectedFiles:empty{display:none}
+#selectedFiles{max-height:145px;overflow:auto;margin:0 0 10px}
+#uploadProgress{margin:0 0 12px}
+@media(max-width:1050px){.explorer-file-toolbar{flex-wrap:wrap!important}.explorer-file-toolbar .search{flex:1 1 58%;max-width:none}.explorer-file-toolbar .toolbar-spacer{display:none}}
+@media(max-width:680px){#filesPanel .explorer-file-toolbar{display:grid;grid-template-columns:1fr 1fr}.explorer-file-toolbar .search{grid-column:1/-1;max-width:none;min-width:0}.explorer-file-toolbar .toolbar-spacer{display:none}.explorer-file-toolbar>#clearSearch{grid-column:1/-1}.explorer-file-toolbar>#startUpload{grid-column:1/-1}}
 </style></head>
 <body>
 <div class="app">
@@ -169,16 +183,23 @@ tbody tr:hover{background:#1a2736}
  <div class="grid-main"><div>
   <section class="panel" id="folderPanel"><div class="panel-head"><h2>Folder navigation</h2><div style="display:flex;gap:12px;align-items:center"><button class="btn" id="createFolderBtn" type="button">＋ New folder</button><a href="#" id="refreshFolders">Refresh</a></div></div><div class="folder-grid" id="folderGrid"><div class="empty">Loading folders…</div></div></section>
   <section class="panel" id="filesPanel" style="margin-top:16px"><div class="panel-head"><h2 id="fileHeading">Recent files</h2><span class="tag" id="fileCountTag">Live D1 data</span></div>
-   <div class="search-row"><div class="search"><span>⌕</span><input id="searchInput" type="search" placeholder="Search filename or folder..."></div><button class="btn" id="clearSearch">Clear</button></div>
+   <div class="search-row explorer-file-toolbar">
+    <div class="search"><span>⌕</span><input id="searchInput" type="search" placeholder="Search filename or folder..."></div>
+    <button class="btn" id="clearSearch" type="button">Clear</button>
+    <div class="toolbar-spacer"></div>
+    <button class="btn" id="explorerUploadFiles" type="button">＋ Upload files</button>
+    <button class="btn" id="explorerUploadFolder" type="button">▣ Upload project</button>
+    <button class="btn primary hidden" id="startUpload" type="button">Start upload</button>
+   </div>
+   <div class="file-list" id="selectedFiles"></div>
+   <div class="progress-panel hidden" id="uploadProgress"><div class="progress-meta"><strong id="progressLabel">Preparing upload…</strong><span id="progressPercent">0%</span></div><div class="progress-track"><div class="progress-fill" id="progressFill"></div></div><div class="progress-meta"><span id="progressCounts">0 / 0 files</span><span id="progressBytes">0 B / 0 B</span></div></div>
    <div class="table-wrap"><table><thead><tr><th>File name</th><th>Folder</th><th>Size</th><th>Uploaded</th><th>Status</th><th>Action</th></tr></thead><tbody id="fileTable"><tr><td colspan="6"><div class="empty">Loading files…</div></td></tr></tbody></table></div>
   </section>
  </div><div class="right-stack">
-  <section class="panel" id="uploadPanel"><div class="panel-head"><h2>Add files</h2><span class="tag">Telegram</span></div>
-   <div class="field"><label for="targetFolder">Destination folder</label><select id="targetFolder"><option value="">Root folder</option></select></div>
-   <div class="dropzone" id="dropzone"><div class="cloud">☁️</div><strong>Choose files from your computer</strong><p>Files are uploaded individually to Telegram. Maximum 20 MB per file.</p><button class="btn" id="chooseFiles">Browse files</button> <button class="btn" id="chooseFolder">Choose folder</button><input id="fileInput" type="file" multiple hidden><input id="folderInput" type="file" webkitdirectory multiple hidden></div>
-   <div class="file-list" id="selectedFiles"></div><div class="progress-panel hidden" id="uploadProgress"><div class="progress-meta"><strong id="progressLabel">Preparing upload…</strong><span id="progressPercent">0%</span></div><div class="progress-track"><div class="progress-fill" id="progressFill"></div></div><div class="progress-meta"><span id="progressCounts">0 / 0 files</span><span id="progressBytes">0 B / 0 B</span></div></div><button class="btn primary hidden" id="startUpload" style="width:100%;margin-top:12px">Upload selected files</button>
-   <div class="notice" style="margin-top:13px">Upload akan menyimpan file ke Telegram dan indeksnya ke D1. Jangan hapus salinan lokal sebelum uji download berhasil.</div>
-  </section>
+  <div id="uploadPanel" style="display:none">
+   <select id="targetFolder"><option value="">Root folder</option></select>
+   <div class="dropzone" id="dropzone" style="display:none"><button id="chooseFiles" type="button"></button><button id="chooseFolder" type="button"></button><input id="fileInput" type="file" multiple hidden><input id="folderInput" type="file" webkitdirectory multiple hidden></div>
+  </div>
   <section class="panel"><div class="panel-head"><h2>Storage architecture</h2><span class="tag">Connected</span></div><div class="activity">
    <div class="activity-item"><span class="activity-dot"></span><div><strong>GitHub Pages</strong><small>Web interface</small></div></div><div class="activity-item"><span class="activity-dot"></span><div><strong>Cloudflare Worker</strong><small>Authenticated API gateway</small></div></div><div class="activity-item"><span class="activity-dot"></span><div><strong>Cloudflare D1</strong><small>Folders and file index</small></div></div><div class="activity-item"><span class="activity-dot"></span><div><strong>Telegram</strong><small>Original file storage</small></div></div><div class="activity-item"><span class="activity-dot"></span><div><strong>Gemini AI</strong><small>AI processing integration pending</small></div></div>
   </div></section>
