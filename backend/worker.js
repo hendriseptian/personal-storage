@@ -5,7 +5,7 @@
  * Variables: ALLOWED_ORIGIN, TELEGRAM_CHAT_ID, TELEGRAM_TOPIC_ID
  * Secrets: VAULT_PASSWORD, SESSION_SECRET, TELEGRAM_BOT_TOKEN
  */
-const VERSION = "1.5.0";
+const VERSION = "1.6.0";;
 const MAX_FILE = 20 * 1024 * 1024;
 const SESSION_TTL = 30 * 24 * 60 * 60;
 
@@ -40,7 +40,7 @@ async function authenticated(req, env) {
 }
 function cleanPath(value) {
   const parts = String(value || "").replace(/\\/g,"/").split("/").filter(Boolean).map(x=>x.trim());
-  if (parts.length > 20 || parts.some(x=>x==="." || x===".." || x.length>80)) throw new Error("Invalid folder path");
+  if (parts.length > 20 || parts.some(x=>x==="." || x===".." || x.length>180)) throw new Error("Nama folder terlalu panjang (maksimal 180 karakter) atau jalur folder tidak valid.");
   return parts.join("/");
 }
 function cleanName(value) { return String(value || "file").replace(/[\\/\0]/g,"_").replace(/\.\./g,"_").slice(0,240); }
