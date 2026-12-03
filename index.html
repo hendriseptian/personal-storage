@@ -126,7 +126,7 @@ tbody tr:hover{background:#1a2736}
 <div id="toast" class="toast hidden"></div>
 <script>
 const API_BASE = "https://personal-vault-api.hendriseptian25.workers.dev";
-let token = sessionStorage.getItem("pv_token") || "";
+let token = localStorage.getItem("pv_token") || sessionStorage.getItem("pv_token") || "";
 let selectedFiles = [];
 let activeFolder = "";
 let searchTimer;
@@ -137,8 +137,8 @@ function toast(message,bad=false){const t=$("toast");t.textContent=message;t.cla
 async function api(path,options={}){const headers=new Headers(options.headers||{});if(token)headers.set("Authorization","Bearer "+token);const res=await fetch(API_BASE+path,{...options,headers});let data;if((res.headers.get("content-type")||"").includes("application/json"))data=await res.json();else data=res;if(res.status===401){logout(false);throw new Error(data?.error||"Sesi berakhir. Silakan login kembali.");}if(!res.ok)throw new Error(data?.error||("API error "+res.status));return data}
 function showLogin(){ $("loginModal").classList.remove("hidden");$("passwordInput").focus(); }
 function hideLogin(){ $("loginModal").classList.add("hidden"); }
-function logout(show=true){token="";sessionStorage.removeItem("pv_token");$("connectionStatus").textContent="● Login required";$("connectionStatus").classList.remove("ok");showLogin();if(show)toast("Anda telah logout.");}
-$("loginForm").addEventListener("submit",async e=>{e.preventDefault();$("loginSubmit").disabled=true;$("loginError").textContent="Memeriksa password…";try{const r=await fetch(API_BASE+"/api/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:$("passwordInput").value})});const data=await r.json();if(!r.ok)throw new Error(data.error||"Login gagal");token=data.token;sessionStorage.setItem("pv_token",token);$("passwordInput").value="";$("loginError").textContent="";hideLogin();await initialize();}catch(err){$("loginError").textContent=err.message;}finally{$("loginSubmit").disabled=false;}});
+function logout(show=true){token="";localStorage.removeItem("pv_token");sessionStorage.removeItem("pv_token");$("connectionStatus").textContent="● Login required";$("connectionStatus").classList.remove("ok");showLogin();if(show)toast("Anda telah logout.");}
+$("loginForm").addEventListener("submit",async e=>{e.preventDefault();$("loginSubmit").disabled=true;$("loginError").textContent="Memeriksa password…";try{const r=await fetch(API_BASE+"/api/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:$("passwordInput").value})});const data=await r.json();if(!r.ok)throw new Error(data.error||"Login gagal");token=data.token;localStorage.setItem("pv_token",token);sessionStorage.removeItem("pv_token");$("passwordInput").value="";$("loginError").textContent="";hideLogin();await initialize();}catch(err){$("loginError").textContent=err.message;}finally{$("loginSubmit").disabled=false;}});
 $("logoutBtn").addEventListener("click",()=>logout());
 async function initialize(){try{await loadDashboard();$("connectionStatus").textContent="● Backend connected";$("connectionStatus").classList.add("ok");}catch(e){$("connectionStatus").textContent="● Connection error";$("connectionStatus").classList.remove("ok");toast(e.message,true);}}
 async function loadDashboard(){await Promise.all([loadStats(),loadFolders(),loadFiles()]);}
@@ -181,5 +181,5 @@ $("searchInput").addEventListener("input",()=>{clearTimeout(searchTimer);searchT
 const viewNames={dashboard:["Dashboard","Your files, organized.","A single place for your personal documents and project files.","Recent files"],files:["All Files","All your files in one place.","Browse and search your indexed documents.","All files"],folders:["Folders","Your folder structure.","Choose a folder to view its files.","Files in folders"],recent:["Recent Files","Recently added to your vault.","Your latest stored files.","Recent files"]};
 document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll("[data-view]").forEach(x=>x.classList.remove("active"));b.classList.add("active");const v=viewNames[b.dataset.view];$("crumbView").textContent=v[0];$("pageTitle").textContent=v[1];$("pageSub").textContent=v[2];$("fileHeading").textContent=v[3];if(b.dataset.view==="folders")activeFolder="";loadFiles();}));
 document.querySelectorAll("[data-folder]").forEach(b=>b.addEventListener("click",()=>{activeFolder=b.dataset.folder;$("targetFolder").value=activeFolder;$("crumbView").textContent=activeFolder;$("pageTitle").textContent=activeFolder;$("pageSub").textContent="Files stored in this folder."; $("fileHeading").textContent="Files · "+activeFolder;loadFiles();}));
-if(token){initialize().catch(()=>showLogin());}else showLogin();
+if(token){localStorage.setItem("pv_token",token);sessionStorage.removeItem("pv_token");initialize().catch(()=>showLogin());}else showLogin();
 </script></body></html>
