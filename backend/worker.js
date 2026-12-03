@@ -5,7 +5,7 @@
  * Variables: ALLOWED_ORIGIN, TELEGRAM_CHAT_ID, TELEGRAM_TOPIC_ID
  * Secrets: VAULT_PASSWORD, SESSION_SECRET, TELEGRAM_BOT_TOKEN
  */
-const VERSION = "1.8.0";;
+const VERSION = "1.9.0";;
 const MAX_FILE = 20 * 1024 * 1024;
 const SESSION_TTL = 30 * 24 * 60 * 60;
 
@@ -82,6 +82,14 @@ async function api(req, env) {
   }
   if (!(await authenticated(req,env))) return reply({error:"Unauthorized"},401);
 
+  if (m==="DELETE" && u.pathname==="/api/reports") {
+    const body=await req.json().catch(()=>null);
+    const supplied=String(body?.password||"");
+    const expected=String(env.VAULT_PASSWORD||"");
+    if(!expected||!supplied||supplied.length>256||supplied!==expected)return reply({error:"Password salah. Laporan tidak dihapus."},401);
+    const result=await env.DB.prepare("DELETE FROM project_upload_errors").run();
+    return reply({ok:true,deleted:result.meta?.changes||0,message:"Semua laporan kegagalan upload berhasil dihapus. File di Telegram dan indeks file tidak terpengaruh."});
+  }
   if (m==="GET" && u.pathname==="/api/reports") {
     const r=await env.DB.prepare("SELECT e.id,e.job_id,e.relative_path,e.error_message,e.attempt_count,e.status,e.created_at,'' folder_path FROM project_upload_errors e ORDER BY e.created_at DESC,e.id DESC LIMIT 500").all();;
     return reply({reports:r.results||[]});
