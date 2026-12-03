@@ -114,13 +114,25 @@ async function api(req, env) {
     if (!(file instanceof File)) return reply({error:"file is required"},400);
     if (file.size<1||file.size>MAX_FILE) return reply({error:"Maximum upload size is 20 MB"},413);
     try {
-      const folder=cleanPath(form.get("folder_path")||"");
+      const baseFolder=cleanPath(form.get("folder_path")||"");
       const relative=cleanPath(form.get("relative_path")||file.name);
+      const pathParts=relative.split("/");
+      const relativeName=cleanName(pathParts[pathParts.length-1]||file.name);
+      const relativeDirs=pathParts.slice(0,-1);
+      const folder=cleanPath([baseFolder,...relativeDirs].filter(Boolean).join("/"));
       const folderId=await ensureFolder(env.DB,folder);
-      const msg=await telegramUpload(env,file,folder), doc=msg.document;
+
+      // Prevent duplicate uploads at the same relative path and size.
+      const duplicate=await env.DB.prepare(
+        "SELECT id,original_filename FROM project_files WHERE relative_path=? AND file_size=? AND IFNULL(folder_id,0)=IFNULL(?,0) LIMIT 1"
+      ).bind(relative,file.size,folderId).first();
+      if(duplicate) return reply({ok:false,duplicate:true,skipped:true,message:"File duplikat dilewati.",existing_id:duplicate.id,filename:relativeName},409);
+
+      const uploadFile=new File([file],relativeName,{type:file.type||"application/octet-stream"});
+      const msg=await telegramUpload(env,uploadFile,folder), doc=msg.document;
       if(!doc?.file_id) throw new Error("Telegram did not return file_id");
       const saved=await env.DB.prepare(`INSERT INTO project_files(folder_id,original_filename,relative_path,telegram_file_id,telegram_file_unique_id,telegram_chat_id,telegram_message_id,message_thread_id,mime_type,file_size,caption,status,ai_status,uploaded_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,'stored','pending',CURRENT_TIMESTAMP)`)
-        .bind(folderId,cleanName(file.name),relative,doc.file_id,doc.file_unique_id||null,String(msg.chat.id),msg.message_id,msg.message_thread_id||Number(env.TELEGRAM_TOPIC_ID),doc.mime_type||file.type||"application/octet-stream",doc.file_size||file.size,String(form.get("caption")||"").slice(0,500)).run();
+        .bind(folderId,relativeName,relative,doc.file_id,doc.file_unique_id||null,String(msg.chat.id),msg.message_id,msg.message_thread_id||Number(env.TELEGRAM_TOPIC_ID),doc.mime_type||file.type||"application/octet-stream",doc.file_size||file.size,String(form.get("caption")||"").slice(0,500)).run();
       return reply({ok:true,id:saved.meta?.last_row_id||null,filename:cleanName(file.name),telegram_message_id:msg.message_id});
     } catch(e) { console.error("upload",e); return reply({error:e.message||"Upload failed"},502); }
   }
