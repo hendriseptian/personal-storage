@@ -1,0 +1,148 @@
+/**
+ * PERSONAL VAULT API — Cloudflare Worker
+ * Separate from hens-assist-api.
+ * Required D1 binding: DB -> personal-vault-db
+ * Variables: ALLOWED_ORIGIN, TELEGRAM_CHAT_ID, TELEGRAM_TOPIC_ID
+ * Secrets: VAULT_PASSWORD, SESSION_SECRET, TELEGRAM_BOT_TOKEN
+ */
+const VERSION = "1.0.0";
+const MAX_FILE = 20 * 1024 * 1024;
+const SESSION_TTL = 12 * 60 * 60;
+
+const reply = (data, status = 200, headers = {}) => new Response(JSON.stringify(data), {
+  status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...headers }
+});
+const allowedOrigin = env => env.ALLOWED_ORIGIN || "https://hendriseptian.github.io";
+function cors(origin, env) {
+  if (origin !== allowedOrigin(env)) return {};
+  return { "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type,Authorization", "Vary": "Origin" };
+}
+function b64(bytes) {
+  let s = ""; for (const b of new Uint8Array(bytes)) s += String.fromCharCode(b);
+  return btoa(s).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/g,"");
+}
+async function sign(payload, secret) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), {name:"HMAC",hash:"SHA-256"}, false, ["sign"]);
+  return b64(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(payload)));
+}
+async function issueToken(env) {
+  const payload = b64(new TextEncoder().encode(JSON.stringify({sub:"owner",exp:Math.floor(Date.now()/1000)+SESSION_TTL})));
+  return payload + "." + await sign(payload, env.SESSION_SECRET);
+}
+async function authenticated(req, env) {
+  const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i,"");
+  const [payload, signature, extra] = token.split(".");
+  if (!payload || !signature || extra || !env.SESSION_SECRET) return false;
+  if (signature !== await sign(payload, env.SESSION_SECRET)) return false;
+  try { const p = JSON.parse(atob(payload.replace(/-/g,"+").replace(/_/g,"/")));
+    return p.sub === "owner" && p.exp > Math.floor(Date.now()/1000); } catch { return false; }
+}
+function cleanPath(value) {
+  const parts = String(value || "").replace(/\\/g,"/").split("/").filter(Boolean).map(x=>x.trim());
+  if (parts.length > 20 || parts.some(x=>x==="." || x===".." || x.length>80)) throw new Error("Invalid folder path");
+  return parts.join("/");
+}
+function cleanName(value) { return String(value || "file").replace(/[\\/\0]/g,"_").replace(/\.\./g,"_").slice(0,240); }
+async function ensureFolder(db, path) {
+  if (!path) return null;
+  let parent = null, current = "";
+  for (const name of path.split("/")) {
+    current = current ? current + "/" + name : name;
+    await db.prepare("INSERT OR IGNORE INTO project_folders(parent_id,folder_name,folder_path) VALUES(?,?,?)").bind(parent,name,current).run();
+    const row = await db.prepare("SELECT id FROM project_folders WHERE folder_path=?").bind(current).first();
+    parent = row.id;
+  }
+  return parent;
+}
+async function telegramUpload(env, file, folder) {
+  const form = new FormData();
+  form.append("chat_id", env.TELEGRAM_CHAT_ID);
+  form.append("message_thread_id", env.TELEGRAM_TOPIC_ID);
+  form.append("document", file, cleanName(file.name));
+  form.append("caption", ("PERSONAL VAULT\nFolder: " + (folder || "/")).slice(0,900));
+  const r = await fetch("https://api.telegram.org/bot"+env.TELEGRAM_BOT_TOKEN+"/sendDocument",{method:"POST",body:form});
+  const j = await r.json().catch(()=>null);
+  if (!r.ok || !j?.ok) throw new Error(j?.description || "Telegram upload failed");
+  return j.result;
+}
+async function api(req, env) {
+  const u = new URL(req.url), m = req.method;
+  if (m==="GET" && u.pathname==="/") {
+    let db="connected"; try { await env.DB.prepare("SELECT 1").first(); } catch { db="error"; }
+    return reply({service:"PERSONAL VAULT API",version:VERSION,status:db==="connected"?"online":"degraded",database:db,
+      telegram_configured:!!(env.TELEGRAM_BOT_TOKEN&&env.TELEGRAM_CHAT_ID&&env.TELEGRAM_TOPIC_ID),
+      auth_configured:!!(env.VAULT_PASSWORD&&env.SESSION_SECRET)},db==="connected"?200:500);
+  }
+  if (m==="POST" && u.pathname==="/api/login") {
+    const body=await req.json().catch(()=>null);
+    if (!env.VAULT_PASSWORD || !env.SESSION_SECRET) return reply({error:"Auth secrets not configured"},500);
+    if (body?.password!==env.VAULT_PASSWORD) return reply({error:"Password tidak sesuai"},401);
+    return reply({ok:true,token:await issueToken(env),expires_in:SESSION_TTL});
+  }
+  if (!(await authenticated(req,env))) return reply({error:"Unauthorized"},401);
+
+  if (m==="GET" && u.pathname==="/api/stats") {
+    const [f,d,b,a]=await Promise.all([
+      env.DB.prepare("SELECT COUNT(*) n FROM project_files").first(),
+      env.DB.prepare("SELECT COUNT(*) n FROM project_folders").first(),
+      env.DB.prepare("SELECT COALESCE(SUM(file_size),0) n FROM project_files").first(),
+      env.DB.prepare("SELECT COUNT(*) n FROM project_files WHERE ai_status='classified'").first()
+    ]);
+    return reply({total_files:f.n,total_folders:d.n,storage_bytes:b.n,ai_processed:a.n});
+  }
+  if (m==="GET" && u.pathname==="/api/folders") {
+    const r=await env.DB.prepare("SELECT f.*, (SELECT COUNT(*) FROM project_files p WHERE p.folder_id=f.id) file_count FROM project_folders f ORDER BY folder_path").all();
+    return reply({folders:r.results||[]});
+  }
+  if (m==="POST" && u.pathname==="/api/folders") {
+    const body=await req.json().catch(()=>null); if (!body?.path) return reply({error:"path is required"},400);
+    try { const path=cleanPath(body.path); const id=await ensureFolder(env.DB,path); return reply({ok:true,id,path}); }
+    catch(e) { return reply({error:e.message},400); }
+  }
+  if (m==="GET" && u.pathname==="/api/files") {
+    const q=(u.searchParams.get("q")||"").slice(0,150), folder=(u.searchParams.get("folder")||"").slice(0,500);
+    let sql="SELECT p.id,p.original_filename,p.relative_path,p.mime_type,p.file_size,p.caption,p.status,p.ai_status,p.uploaded_at,f.folder_path FROM project_files p LEFT JOIN project_folders f ON f.id=p.folder_id WHERE 1=1";
+    const args=[]; if(q){sql+=" AND (p.original_filename LIKE ? OR p.relative_path LIKE ? OR p.caption LIKE ?)";args.push("%"+q+"%","%"+q+"%","%"+q+"%");}
+    if(folder){sql+=" AND f.folder_path=?";args.push(folder);}
+    sql+=" ORDER BY p.uploaded_at DESC LIMIT 200";
+    const r=await env.DB.prepare(sql).bind(...args).all(); return reply({files:r.results||[]});
+  }
+  if (m==="POST" && u.pathname==="/api/upload") {
+    if (!env.TELEGRAM_BOT_TOKEN||!env.TELEGRAM_CHAT_ID||!env.TELEGRAM_TOPIC_ID) return reply({error:"Telegram config incomplete"},503);
+    const form=await req.formData().catch(()=>null), file=form?.get("file");
+    if (!(file instanceof File)) return reply({error:"file is required"},400);
+    if (file.size<1||file.size>MAX_FILE) return reply({error:"Maximum upload size is 20 MB"},413);
+    try {
+      const folder=cleanPath(form.get("folder_path")||"");
+      const relative=cleanPath(form.get("relative_path")||file.name);
+      const folderId=await ensureFolder(env.DB,folder);
+      const msg=await telegramUpload(env,file,folder), doc=msg.document;
+      if(!doc?.file_id) throw new Error("Telegram did not return file_id");
+      const saved=await env.DB.prepare(`INSERT INTO project_files(folder_id,original_filename,relative_path,telegram_file_id,telegram_file_unique_id,telegram_chat_id,telegram_message_id,message_thread_id,mime_type,file_size,caption,status,ai_status,uploaded_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,'stored','pending',CURRENT_TIMESTAMP)`)
+        .bind(folderId,cleanName(file.name),relative,doc.file_id,doc.file_unique_id||null,String(msg.chat.id),msg.message_id,msg.message_thread_id||Number(env.TELEGRAM_TOPIC_ID),doc.mime_type||file.type||"application/octet-stream",doc.file_size||file.size,String(form.get("caption")||"").slice(0,500)).run();
+      return reply({ok:true,id:saved.meta?.last_row_id||null,filename:cleanName(file.name),telegram_message_id:msg.message_id});
+    } catch(e) { console.error("upload",e); return reply({error:e.message||"Upload failed"},502); }
+  }
+  const match=u.pathname.match(/^\/api\/files\/(\d+)\/download$/);
+  if(m==="GET"&&match){
+    const row=await env.DB.prepare("SELECT * FROM project_files WHERE id=?").bind(Number(match[1])).first();
+    if(!row)return reply({error:"File not found"},404);
+    if(Number(row.file_size)>MAX_FILE)return reply({error:"File exceeds 20 MB download limit"},413);
+    const infoR=await fetch("https://api.telegram.org/bot"+env.TELEGRAM_BOT_TOKEN+"/getFile?file_id="+encodeURIComponent(row.telegram_file_id));
+    const info=await infoR.json().catch(()=>null);
+    if(!infoR.ok||!info?.ok||!info.result?.file_path)return reply({error:info?.description||"Telegram getFile failed"},502);
+    const fileR=await fetch("https://api.telegram.org/file/bot"+env.TELEGRAM_BOT_TOKEN+"/"+info.result.file_path);
+    if(!fileR.ok)return reply({error:"Telegram download failed"},502);
+    return new Response(fileR.body,{headers:{"Content-Type":row.mime_type||"application/octet-stream","Content-Disposition":"attachment; filename*=UTF-8''"+encodeURIComponent(row.original_filename),"Cache-Control":"no-store"}});
+  }
+  return reply({error:"Not found"},404);
+}
+export default { async fetch(req,env) {
+  const origin=req.headers.get("Origin")||"", allowed=allowedOrigin(env);
+  if(req.method==="OPTIONS") return origin===allowed?new Response(null,{status:204,headers:cors(origin,env)}):new Response(null,{status:403});
+  if(origin && origin!==allowed) return reply({error:"Origin not allowed"},403);
+  let response; try { response=await api(req,env); } catch(e) { console.error(e); response=reply({error:"Internal server error"},500); }
+  const h=new Headers(response.headers); for(const [k,v] of Object.entries(cors(origin,env)))h.set(k,v);
+  return new Response(response.body,{status:response.status,headers:h});
+}};
