@@ -169,6 +169,7 @@ tbody tr:hover{background:#1a2736}
 <div class="explorer-toolbar">
   <button class="btn" id="explorerUp" type="button">↑ Up</button>
   <button class="btn" id="explorerNewFolder" type="button">＋ New folder</button>
+  <button class="btn" id="explorerUploadFolderTop" type="button">▣ Upload folder</button>
   <span class="tool-sep"></span>
   <div class="explorer-breadcrumb" id="explorerBreadcrumb"><button type="button" data-path="">PERSONAL VAULT</button></div>
 </div>
@@ -292,6 +293,7 @@ function addFiles(files){selectedFiles=Array.from(files||[]);selectedFiles.forEa
 async function readDirectoryRecursively(dirHandle,prefix=""){const collected=[];for await(const [name,handle] of dirHandle.entries()){if(handle.kind==="file"){const file=await handle.getFile();Object.defineProperty(file,"vaultRelativePath",{value:prefix+name,configurable:true});collected.push(file);}else if(handle.kind==="directory"){const nested=await readDirectoryRecursively(handle,prefix+name+"/");collected.push(...nested);}}return collected;}
 $("explorerUp").addEventListener("click",()=>{if(!activeFolder)return;const p=activeFolder.split("/");p.pop();activeFolder=p.join("/");$("targetFolder").value=activeFolder;renderExplorerBreadcrumb();loadFiles().catch(e=>toast(e.message,true));});
 $("explorerNewFolder").addEventListener("click",()=>$("createFolderBtn").click());
+$("explorerUploadFolderTop").addEventListener("click",()=>$("chooseFolder").click());
 $("explorerUploadFiles").addEventListener("click",()=>$("chooseFiles").click());
 $("explorerUploadFolder").addEventListener("click",()=>$("chooseFolder").click());
 $("chooseFiles").addEventListener("click",()=>{$("fileInput").value="";$("fileInput").click();});
