@@ -124,7 +124,7 @@ async function api(req, env) {
       return reply({ok:true,id:saved.meta?.last_row_id||null,filename:cleanName(file.name),telegram_message_id:msg.message_id});
     } catch(e) { console.error("upload",e); return reply({error:e.message||"Upload failed"},502); }
   }
-  const deleteMatch=u.pathname.match(/^\\/api\\/files\\/(\\d+)\\/delete$/);
+  const deleteMatch=u.pathname.match(/^\/api\/files\/(\d+)\/delete$/);
   if(m==="POST"&&deleteMatch){
     const id=Number(deleteMatch[1]);
     const row=await env.DB.prepare("SELECT id,telegram_chat_id,telegram_message_id,original_filename FROM project_files WHERE id=?").bind(id).first();
