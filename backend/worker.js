@@ -124,6 +124,23 @@ async function api(req, env) {
       return reply({ok:true,id:saved.meta?.last_row_id||null,filename:cleanName(file.name),telegram_message_id:msg.message_id});
     } catch(e) { console.error("upload",e); return reply({error:e.message||"Upload failed"},502); }
   }
+  const deleteMatch=u.pathname.match(/^\\/api\\/files\\/(\\d+)\\/delete$/);
+  if(m==="POST"&&deleteMatch){
+    const id=Number(deleteMatch[1]);
+    const row=await env.DB.prepare("SELECT id,telegram_chat_id,telegram_message_id,original_filename FROM project_files WHERE id=?").bind(id).first();
+    if(!row)return reply({error:"File tidak ditemukan di database."},404);
+    const tgResponse=await fetch("https://api.telegram.org/bot"+env.TELEGRAM_BOT_TOKEN+"/deleteMessage",{
+      method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({chat_id:row.telegram_chat_id,message_id:row.telegram_message_id})
+    });
+    const tg=await tgResponse.json().catch(()=>null);
+    if(!tgResponse.ok||!tg?.ok){
+      const reason=tg?.description||"Telegram menolak penghapusan pesan.";
+      return reply({error:"File belum dihapus. Telegram: "+reason,telegram_error_code:tg?.error_code||tgResponse.status},409);
+    }
+    await env.DB.prepare("DELETE FROM project_files WHERE id=?").bind(id).run();
+    return reply({ok:true,message:"File berhasil dihapus dari Telegram dan indeks D1.",id,filename:row.original_filename});
+  }
   const match=u.pathname.match(/^\/api\/files\/(\d+)\/download$/);
   if(m==="GET"&&match){
     const row=await env.DB.prepare("SELECT * FROM project_files WHERE id=?").bind(Number(match[1])).first();
