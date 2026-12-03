@@ -238,6 +238,7 @@ tbody tr:hover{background:#1a2736}
 </section><footer><span>PERSONAL VAULT · Personal file management</span><span>Connected to Cloudflare Worker and Telegram</span></footer>
 </main></div>
 <div class="modal-backdrop" id="loginModal"><form class="modal" id="loginForm"><div class="brand" style="padding:0 0 16px"><div class="brand-mark"><img src="./favicon.png" alt="PERSONAL VAULT"></div><div><strong>PERSONAL VAULT</strong><small>Secure owner login</small></div></div><h2>Welcome back</h2><p>Masukkan password untuk membuka penyimpanan pribadi Anda.</p><div class="field"><label for="passwordInput">Vault password</label><input id="passwordInput" type="password" autocomplete="current-password" required placeholder="Masukkan password"></div><div class="error" id="loginError"></div><button class="btn primary" id="loginSubmit" type="submit">Login to Vault</button></form></div>
+<div class="modal-backdrop hidden" id="passwordConfirmModal" style="z-index:50"><form class="modal" id="passwordConfirmForm"><h2 id="passwordConfirmTitle">Confirm deletion</h2><p id="passwordConfirmMessage">Masukkan password PERSONAL VAULT untuk melanjutkan.</p><div class="field"><label for="passwordConfirmInput">Vault password</label><input id="passwordConfirmInput" type="password" autocomplete="current-password" required placeholder="Masukkan password"></div><div style="display:flex;gap:10px"><button class="btn" id="passwordConfirmCancel" type="button">Cancel</button><button class="btn primary" id="passwordConfirmSubmit" type="submit">Confirm</button></div></form></div>
 <div class="preview-backdrop hidden" id="previewModal" role="dialog" aria-modal="true" aria-label="File preview"><div class="preview-window"><div class="preview-head"><div class="preview-title" id="previewTitle">Preview</div><div class="preview-spacer"></div><button class="btn" id="previewOpen" type="button">Open in new tab</button><button class="btn" id="previewClose" type="button">Close</button></div><div class="preview-body" id="previewBody"><div class="preview-hint">Loading preview…</div></div></div></div>
 <div id="toast" class="toast hidden"></div>
 <script>
@@ -260,6 +261,7 @@ document.querySelectorAll(".sidebar .nav button").forEach(b=>{const label=b.text
 
 const fmtBytes = n => {n=Number(n)||0;if(n<1024)return n+" B";if(n<1048576)return (n/1024).toFixed(1)+" KB";if(n<1073741824)return (n/1048576).toFixed(2)+" MB";return (n/1073741824).toFixed(2)+" GB"};
 const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function askVaultPassword(message,title="Confirm deletion"){return new Promise(resolve=>{const modal=$("passwordConfirmModal"),form=$("passwordConfirmForm"),input=$("passwordConfirmInput");$("passwordConfirmTitle").textContent=title;$("passwordConfirmMessage").textContent=message;input.value="";modal.classList.remove("hidden");input.focus();const cleanup=value=>{modal.classList.add("hidden");form.removeEventListener("submit",submit);$("passwordConfirmCancel").removeEventListener("click",cancel);input.value="";resolve(value);};const submit=e=>{e.preventDefault();if(!input.value){input.focus();return;}cleanup(input.value);};const cancel=()=>cleanup(null);form.addEventListener("submit",submit);$("passwordConfirmCancel").addEventListener("click",cancel);});}
 function toast(message,bad=false){const t=$("toast");t.textContent=message;t.classList.remove("hidden","bad");if(bad)t.classList.add("bad");setTimeout(()=>t.classList.add("hidden"),4500)}
 async function api(path,options={}){const headers=new Headers(options.headers||{});if(token)headers.set("Authorization","Bearer "+token);const res=await fetch(API_BASE+path,{...options,headers});let data;if((res.headers.get("content-type")||"").includes("application/json"))data=await res.json();else data=res;if(res.status===401){logout(false);throw new Error(data?.error||"Sesi berakhir. Silakan login kembali.");}if(!res.ok){const error=new Error(data?.error||("API error "+res.status));error.retryAfter=Number(data?.retry_after||0);error.status=res.status;throw error;}return data}
 function showLogin(){ $("loginModal").classList.remove("hidden");$("passwordInput").focus(); }
@@ -304,7 +306,7 @@ function openFolder(path){activeFolder=path;let p="";for(const part of path.spli
 async function deleteFolder(path){
  const confirmed=confirm("HAPUS FOLDER DAN SELURUH ISINYA?\n\n"+path+"\n\nSemua file di dalam folder dan seluruh subfolder akan dihapus dari Telegram dan PERSONAL VAULT. Tindakan ini tidak dapat dibatalkan.\n\nLanjutkan?");
  if(!confirmed)return;
- const password=prompt("Masukkan password PERSONAL VAULT untuk mengonfirmasi penghapusan folder:\n"+path);
+ const password=await askVaultPassword("Masukkan password PERSONAL VAULT untuk mengonfirmasi penghapusan folder: "+path,"Hapus folder");
  if(password===null)return;
  if(!password.trim()){toast("Password wajib diisi.",true);return;}
  try{
@@ -388,7 +390,7 @@ async function logUploadFailure(file,folder,message){
 $("refreshReports").addEventListener("click",()=>loadReports().catch(e=>toast(e.message,true)));
 $("clearReports").addEventListener("click",async()=>{
  if(!confirm("Hapus SEMUA laporan kegagalan upload? File yang tersimpan di Telegram tidak akan dihapus."))return;
- const password=prompt("Masukkan password PERSONAL VAULT untuk menghapus semua laporan:");
+ const password=await askVaultPassword("Masukkan password PERSONAL VAULT untuk menghapus semua laporan kegagalan upload.","Hapus semua laporan");
  if(password===null)return;if(!password){toast("Password wajib diisi.",true);return;}
  const btn=$("clearReports");btn.disabled=true;
  try{const result=await api("/api/reports",{method:"DELETE",headers:{"Content-Type":"application/json"},body:JSON.stringify({password})});toast(result.message||"Semua laporan berhasil dihapus.");await loadReports();}
