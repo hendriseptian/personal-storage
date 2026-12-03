@@ -5,7 +5,7 @@
  * Variables: ALLOWED_ORIGIN, TELEGRAM_CHAT_ID, TELEGRAM_TOPIC_ID
  * Secrets: VAULT_PASSWORD, SESSION_SECRET, TELEGRAM_BOT_TOKEN
  */
-const VERSION = "1.7.0";;
+const VERSION = "1.8.0";;
 const MAX_FILE = 20 * 1024 * 1024;
 const SESSION_TTL = 30 * 24 * 60 * 60;
 
@@ -220,6 +220,19 @@ async function api(req, env) {
     }
     await env.DB.prepare("DELETE FROM project_files WHERE id=?").bind(id).run();
     return reply({ok:true,message:"File berhasil dihapus dari Telegram dan indeks D1.",id,filename:row.original_filename});
+  }
+  const previewMatch = u.pathname.match(new RegExp('^/api/files/(\\d+)/preview$'));
+  if(m==="GET"&&previewMatch){
+    const row=await env.DB.prepare("SELECT * FROM project_files WHERE id=?").bind(Number(previewMatch[1])).first();
+    if(!row)return reply({error:"File not found"},404);
+    if(Number(row.file_size)>MAX_FILE)return reply({error:"File exceeds 20 MB preview limit"},413);
+    const ext=(row.original_filename.split(".").pop()||"").toLowerCase();
+    const allowedTypes={pdf:"application/pdf",jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",gif:"image/gif",webp:"image/webp",bmp:"image/bmp"};
+    const contentType=allowedTypes[ext];if(!contentType)return reply({error:"Preview hanya tersedia untuk PDF dan gambar JPG, PNG, GIF, WEBP, BMP."},415);
+    const infoR=await fetch("https://api.telegram.org/bot"+env.TELEGRAM_BOT_TOKEN+"/getFile?file_id="+encodeURIComponent(row.telegram_file_id));
+    const info=await infoR.json().catch(()=>null);if(!infoR.ok||!info?.ok||!info.result?.file_path)return reply({error:info?.description||"Telegram getFile failed"},502);
+    const fileR=await fetch("https://api.telegram.org/file/bot"+env.TELEGRAM_BOT_TOKEN+"/"+info.result.file_path);if(!fileR.ok)return reply({error:"Telegram download failed"},502);
+    return new Response(fileR.body,{headers:{"Content-Type":contentType,"Content-Disposition":"inline; filename*=UTF-8''"+encodeURIComponent(row.original_filename),"X-Content-Type-Options":"nosniff","Content-Security-Policy":"sandbox","Cache-Control":"no-store"}});
   }
   const match=u.pathname.match(/^\/api\/files\/(\d+)\/download$/);
   if(m==="GET"&&match){
