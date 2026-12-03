@@ -126,7 +126,7 @@ async function api(req, env) {
       const duplicate=await env.DB.prepare(
         "SELECT id,original_filename FROM project_files WHERE relative_path=? AND file_size=? AND IFNULL(folder_id,0)=IFNULL(?,0) LIMIT 1"
       ).bind(relative,file.size,folderId).first();
-      if(duplicate) return reply({ok:false,duplicate:true,skipped:true,message:"File duplikat dilewati.",existing_id:duplicate.id,filename:relativeName},409);
+      if(duplicate) return reply({ok:false,duplicate:true,skipped:true,error:"Duplikat: file dengan lokasi dan ukuran yang sama sudah tersimpan.",existing_id:duplicate.id,filename:relativeName},409);
 
       const uploadFile=new File([file],relativeName,{type:file.type||"application/octet-stream"});
       const msg=await telegramUpload(env,uploadFile,folder), doc=msg.document;
