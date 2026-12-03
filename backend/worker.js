@@ -15,7 +15,7 @@ const reply = (data, status = 200, headers = {}) => new Response(JSON.stringify(
 const allowedOrigin = env => env.ALLOWED_ORIGIN || "https://hendriseptian.github.io";
 function cors(origin, env) {
   if (origin !== allowedOrigin(env)) return {};
-  return { "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
+  return { "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Methods": "GET,POST,DELETE,OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type,Authorization", "Vary": "Origin" };
 }
 function b64(bytes) {
