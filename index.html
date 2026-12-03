@@ -149,28 +149,31 @@ tbody tr:hover{background:#1a2736}
 #uploadProgress{margin:0 0 12px}
 @media(max-width:1050px){.explorer-file-toolbar{flex-wrap:wrap!important}.explorer-file-toolbar .search{flex:1 1 58%;max-width:none}.explorer-file-toolbar .toolbar-spacer{display:none}}
 @media(max-width:680px){#filesPanel .explorer-file-toolbar{display:grid;grid-template-columns:1fr 1fr}.explorer-file-toolbar .search{grid-column:1/-1;max-width:none;min-width:0}.explorer-file-toolbar .toolbar-spacer{display:none}.explorer-file-toolbar>#clearSearch{grid-column:1/-1}.explorer-file-toolbar>#startUpload{grid-column:1/-1}}
-/* Collapsible left navigation */
-.app{grid-template-columns:252px minmax(0,1fr);transition:grid-template-columns .2s ease}
-.sidebar{min-width:0;overflow:hidden;transition:padding .2s ease}
-.brand{position:relative;min-width:0}
+/* Clean ChatGPT-style collapsible navigation */
+.app{grid-template-columns:252px minmax(0,1fr);transition:grid-template-columns .22s ease}
+.sidebar{min-width:0;overflow:hidden;transition:padding .22s ease;gap:24px}
+.brand{position:relative;min-width:0;min-height:38px;padding:0 2px;display:flex;align-items:center}
 .brand-copy{min-width:0;white-space:nowrap}
-.sidebar-toggle{margin-left:auto;flex:none;width:27px;height:27px;border:1px solid var(--line);border-radius:7px;background:#17243a;color:#bcd0ea;font-size:19px;line-height:1;padding:0}
-.sidebar-toggle:hover{background:#243a59;color:#fff}
-.app.sidebar-collapsed{grid-template-columns:68px minmax(0,1fr)}
-.app.sidebar-collapsed .sidebar{padding:18px 9px;gap:18px}
-.app.sidebar-collapsed .brand{padding:2px 4px;justify-content:center}
-.app.sidebar-collapsed .brand-copy,.app.sidebar-collapsed .nav-label,.app.sidebar-collapsed .nav button:not(.sidebar-toggle){font-size:0}
-.app.sidebar-collapsed .brand-copy,.app.sidebar-collapsed .side-bottom{display:none}
-.app.sidebar-collapsed .sidebar-toggle{position:absolute;top:45px;left:20px;margin:0;z-index:2;width:25px;height:25px;background:#203653}
-.app.sidebar-collapsed .nav button{justify-content:center;padding:11px 4px;gap:0;font-size:0}
-.app.sidebar-collapsed .nav .ico{font-size:17px;width:auto}
+.sidebar-toggle{margin-left:auto;flex:none;width:30px;height:30px;border:1px solid transparent;border-radius:8px;background:transparent;color:#9aabc2;font-size:19px;line-height:1;padding:0;display:grid;place-items:center}
+.sidebar-toggle:hover{background:#1a2a43;border-color:#293b55;color:#fff}
+.app.sidebar-collapsed{grid-template-columns:58px minmax(0,1fr)}
+.app.sidebar-collapsed .sidebar{padding:18px 7px;gap:22px;align-items:stretch}
+.app.sidebar-collapsed .brand{justify-content:center;padding:0;min-height:38px}
+.app.sidebar-collapsed .brand-copy,.app.sidebar-collapsed .nav-label,.app.sidebar-collapsed .side-bottom{display:none!important}
+.app.sidebar-collapsed .sidebar-toggle{display:none}
+.brand-mark{flex:none;cursor:pointer;border:0}
+.app.sidebar-collapsed .brand-mark{width:36px;height:36px}
+.app.sidebar-collapsed .nav{gap:7px}
+.app.sidebar-collapsed .nav button{width:42px;height:42px;margin:0 auto;justify-content:center;padding:0;gap:0;font-size:0;border-radius:10px}
+.app.sidebar-collapsed .nav .ico{font-size:18px;width:auto;line-height:1}
 .app.sidebar-collapsed .nav button span:not(.ico){display:none}
+.app.sidebar-collapsed .sidebar>div:not(.brand){width:100%}
 @media(max-width:700px){.app,.app.sidebar-collapsed{grid-template-columns:1fr}.sidebar-toggle{display:none}}
 </style></head>
 <body>
 <div class="app">
 <aside class="sidebar">
- <div class="brand"><div class="brand-mark">PV</div><div class="brand-copy"><strong>PERSONAL VAULT</strong><small>Private file storage</small></div><button class="sidebar-toggle" id="sidebarToggle" type="button" title="Minimize sidebar" aria-label="Minimize sidebar">‹</button></div>
+ <div class="brand"><button class="brand-mark" id="brandExpand" type="button" title="Expand navigation" aria-label="Expand navigation">PV</button><div class="brand-copy"><strong>PERSONAL VAULT</strong><small>Private file storage</small></div><button class="sidebar-toggle" id="sidebarToggle" type="button" title="Minimize sidebar" aria-label="Minimize sidebar">‹</button></div>
  <div><div class="nav-label">Workspace</div><nav class="nav">
   <button class="active" data-view="dashboard"><span class="ico">▦</span>Dashboard</button><button data-view="files"><span class="ico">▤</span>All Files</button><button data-view="folders"><span class="ico">▣</span>Folders</button><button data-view="recent"><span class="ico">◷</span>Recent Files</button>
  </nav></div>
@@ -238,6 +241,9 @@ const sidebarToggle=$("sidebarToggle");
 const savedSidebarState=localStorage.getItem("pv_sidebar_collapsed")==="1";
 if(savedSidebarState){appShell.classList.add("sidebar-collapsed");sidebarToggle.textContent="›";sidebarToggle.title="Expand sidebar";sidebarToggle.setAttribute("aria-label","Expand sidebar");}
 sidebarToggle.addEventListener("click",()=>{const collapsed=appShell.classList.toggle("sidebar-collapsed");localStorage.setItem("pv_sidebar_collapsed",collapsed?"1":"0");sidebarToggle.textContent=collapsed?"›":"‹";sidebarToggle.title=collapsed?"Expand sidebar":"Minimize sidebar";sidebarToggle.setAttribute("aria-label",collapsed?"Expand sidebar":"Minimize sidebar");});
+$("brandExpand").addEventListener("click",()=>{if(!appShell.classList.contains("sidebar-collapsed"))return;appShell.classList.remove("sidebar-collapsed");localStorage.setItem("pv_sidebar_collapsed","0");});
+document.querySelectorAll(".sidebar .nav button").forEach(b=>{const label=b.textContent.trim();if(label)b.title=label;});
+
 
 const fmtBytes = n => {n=Number(n)||0;if(n<1024)return n+" B";if(n<1048576)return (n/1024).toFixed(1)+" KB";if(n<1073741824)return (n/1048576).toFixed(2)+" MB";return (n/1073741824).toFixed(2)+" GB"};
 const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
