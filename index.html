@@ -262,8 +262,11 @@ function openFolder(path){activeFolder=path;let p="";for(const part of path.spli
 async function deleteFolder(path){
  const confirmed=confirm("HAPUS FOLDER DAN SELURUH ISINYA?\n\n"+path+"\n\nSemua file di dalam folder dan seluruh subfolder akan dihapus dari Telegram dan PERSONAL VAULT. Tindakan ini tidak dapat dibatalkan.\n\nLanjutkan?");
  if(!confirmed)return;
+ const password=prompt("Masukkan password PERSONAL VAULT untuk mengonfirmasi penghapusan folder:\n"+path);
+ if(password===null)return;
+ if(!password.trim()){toast("Password wajib diisi.",true);return;}
  try{
-  const result=await api("/api/folders?path="+encodeURIComponent(path),{method:"DELETE"});
+  const result=await api("/api/folders?path="+encodeURIComponent(path),{method:"DELETE",headers:{"Content-Type":"application/json"},body:JSON.stringify({password})});
   if(activeFolder===path||activeFolder.startsWith(path+"/")){activeFolder="PROJECT STORAGE";$("targetFolder").value=activeFolder;}
   await loadDashboard();
   if(result.failed_files){
