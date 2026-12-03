@@ -5,9 +5,9 @@
  * Variables: ALLOWED_ORIGIN, TELEGRAM_CHAT_ID, TELEGRAM_TOPIC_ID
  * Secrets: VAULT_PASSWORD, SESSION_SECRET, TELEGRAM_BOT_TOKEN
  */
-const VERSION = "1.2.0";
+const VERSION = "1.3.0";
 const MAX_FILE = 20 * 1024 * 1024;
-const SESSION_TTL = 12 * 60 * 60;
+const SESSION_TTL = 30 * 24 * 60 * 60;
 
 const reply = (data, status = 200, headers = {}) => new Response(JSON.stringify(data), {
   status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...headers }
