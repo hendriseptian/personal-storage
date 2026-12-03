@@ -83,7 +83,7 @@ async function api(req, env) {
   if (!(await authenticated(req,env))) return reply({error:"Unauthorized"},401);
 
   if (m==="GET" && u.pathname==="/api/reports") {
-    const r=await env.DB.prepare("SELECT e.id,e.job_id,e.relative_path,e.error_message,e.attempt_count,e.status,e.created_at,COALESCE(f.folder_path,'Root') folder_path FROM project_upload_errors e LEFT JOIN project_folders f ON e.job_id IS NULL OR 1=0 ORDER BY e.created_at DESC,e.id DESC LIMIT 500").all();
+    const r=await env.DB.prepare("SELECT e.id,e.job_id,e.relative_path,e.error_message,e.attempt_count,e.status,e.created_at,'' folder_path FROM project_upload_errors e ORDER BY e.created_at DESC,e.id DESC LIMIT 500").all();;
     return reply({reports:r.results||[]});
   }
   if (m==="POST" && u.pathname==="/api/reports") {
