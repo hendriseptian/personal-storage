@@ -5,7 +5,7 @@
  * Variables: ALLOWED_ORIGIN, TELEGRAM_CHAT_ID, TELEGRAM_TOPIC_ID
  * Secrets: VAULT_PASSWORD, SESSION_SECRET, TELEGRAM_BOT_TOKEN
  */
-const VERSION = "1.1.0";
+const VERSION = "1.2.0";
 const MAX_FILE = 20 * 1024 * 1024;
 const SESSION_TTL = 12 * 60 * 60;
 
@@ -99,6 +99,19 @@ async function api(req, env) {
     const body=await req.json().catch(()=>null); if (!body?.path) return reply({error:"path is required"},400);
     try { const path=cleanPath(body.path); const id=await ensureFolder(env.DB,path); return reply({ok:true,id,path}); }
     catch(e) { return reply({error:e.message},400); }
+  }
+  if (m==="DELETE" && u.pathname==="/api/folders") {
+    const raw=u.searchParams.get("path")||"";
+    let path; try { path=cleanPath(raw); } catch(e) { return reply({error:e.message},400); }
+    if (!path) return reply({error:"Root folder tidak dapat dihapus."},400);
+    const folder=await env.DB.prepare("SELECT id,folder_path FROM project_folders WHERE folder_path=?").bind(path).first();
+    if(!folder) return reply({error:"Folder tidak ditemukan."},404);
+    const child=await env.DB.prepare("SELECT folder_path FROM project_folders WHERE folder_path LIKE ? AND folder_path<>? LIMIT 1").bind(path+"/%",path).first();
+    if(child) return reply({error:"Folder masih memiliki subfolder. Hapus subfolder terlebih dahulu."},409);
+    const files=await env.DB.prepare("SELECT COUNT(*) n FROM project_files WHERE folder_id=?").bind(folder.id).first();
+    if(Number(files?.n||0)>0) return reply({error:"Folder masih berisi file. Hapus atau pindahkan file terlebih dahulu."},409);
+    await env.DB.prepare("DELETE FROM project_folders WHERE id=?").bind(folder.id).run();
+    return reply({ok:true,message:"Folder kosong berhasil dihapus.",path});
   }
   if (m==="GET" && u.pathname==="/api/files") {
     const q=(u.searchParams.get("q")||"").slice(0,150), folder=(u.searchParams.get("folder")||"").slice(0,500);
