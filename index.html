@@ -72,6 +72,39 @@ tbody tr:hover{background:#1a2736}
 #folderGrid .folder-card:hover .remove-folder{display:inline-block}
 @media(max-width:900px){.grid-main{grid-template-columns:190px minmax(0,1fr)}.content{padding:12px}.grid-main>div>section:first-child{min-height:420px}}
 @media(max-width:650px){.grid-main{display:flex;flex-direction:column}.grid-main>div>section:first-child,.grid-main>div>section:nth-child(2),.right-stack>section:first-child{grid-column:auto;grid-row:auto;min-height:0}.folder-grid{max-height:230px;overflow:auto}.topbar{padding:0 12px}.content{padding:10px}.explorer-toolbar{gap:5px}}
+/* Layout correction: explicit Explorer grid areas prevent panels overlapping */
+.grid-main{display:grid!important;grid-template-columns:260px minmax(0,1fr)!important;grid-template-rows:auto auto;gap:12px!important;align-items:start!important}
+.grid-main>div,.right-stack{display:contents!important}
+#folderPanel{grid-column:1!important;grid-row:1 / span 2!important;min-width:0!important;min-height:480px}
+#filesPanel{grid-column:2!important;grid-row:1!important;min-width:0!important;margin-top:0!important}
+#uploadPanel{grid-column:2!important;grid-row:2!important;min-width:0!important;width:100%!important}
+#folderGrid{display:flex!important;flex-direction:column!important;gap:3px!important;min-width:0}
+#folderGrid .folder{width:100%;min-width:0}
+#folderGrid .folder-card{display:flex!important;align-items:center;flex-wrap:nowrap!important;gap:8px!important;margin:0!important}
+#folderGrid .folder-card>div:last-child{display:flex!important;flex:0 0 auto;margin:0 0 0 auto!important}
+#folderGrid .folder-card .remove-folder{display:inline-block!important}
+#folderGrid .folder-card .open-folder{display:inline-block!important}
+#uploadPanel .dropzone{width:100%;min-height:130px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
+#uploadPanel .dropzone .cloud{display:block;margin:0}
+#uploadPanel .dropzone strong,#uploadPanel .dropzone p{max-width:100%;text-align:center}
+#uploadPanel .notice{overflow-wrap:anywhere}
+#filesPanel .table-wrap{width:100%;max-width:100%;overflow-x:auto}
+#filesPanel table{width:100%;min-width:680px}
+.explorer-toolbar{width:100%;min-width:0}
+.explorer-breadcrumb{min-width:0}
+@media(max-width:900px){
+ .grid-main{grid-template-columns:210px minmax(0,1fr)!important}
+ #folderPanel{min-height:400px}
+}
+@media(max-width:680px){
+ .grid-main{display:flex!important;flex-direction:column!important;gap:12px!important}
+ #folderPanel,#filesPanel,#uploadPanel{width:100%!important;min-height:0!important}
+ #folderGrid{max-height:260px;overflow-y:auto}
+ #filesPanel{order:2}
+ #uploadPanel{order:3}
+ .explorer-toolbar{align-items:stretch}
+ .explorer-breadcrumb{flex-basis:100%;order:5}
+}
 </style></head>
 <body>
 <div class="app">
@@ -104,13 +137,13 @@ tbody tr:hover{background:#1a2736}
   <div class="stat"><div class="stat-top"><span>AI processed</span><span class="stat-icon">✧</span></div><div class="stat-value" id="aiProcessed">—</div><div class="stat-note">AI classification status</div></div>
  </div>
  <div class="grid-main"><div>
-  <section class="panel"><div class="panel-head"><h2>Folders & subfolders</h2><div style="display:flex;gap:12px;align-items:center"><button class="btn" id="createFolderBtn" type="button">＋ New folder</button><a href="#" id="refreshFolders">Refresh</a></div></div><div class="folder-grid" id="folderGrid"><div class="empty">Loading folders…</div></div></section>
-  <section class="panel" style="margin-top:16px"><div class="panel-head"><h2 id="fileHeading">Recent files</h2><span class="tag" id="fileCountTag">Live D1 data</span></div>
+  <section class="panel" id="folderPanel"><div class="panel-head"><h2>Folders & subfolders</h2><div style="display:flex;gap:12px;align-items:center"><button class="btn" id="createFolderBtn" type="button">＋ New folder</button><a href="#" id="refreshFolders">Refresh</a></div></div><div class="folder-grid" id="folderGrid"><div class="empty">Loading folders…</div></div></section>
+  <section class="panel" id="filesPanel" style="margin-top:16px"><div class="panel-head"><h2 id="fileHeading">Recent files</h2><span class="tag" id="fileCountTag">Live D1 data</span></div>
    <div class="search-row"><div class="search"><span>⌕</span><input id="searchInput" type="search" placeholder="Search filename or folder..."></div><button class="btn" id="clearSearch">Clear</button></div>
    <div class="table-wrap"><table><thead><tr><th>File name</th><th>Folder</th><th>Size</th><th>Uploaded</th><th>Status</th><th>Action</th></tr></thead><tbody id="fileTable"><tr><td colspan="6"><div class="empty">Loading files…</div></td></tr></tbody></table></div>
   </section>
  </div><div class="right-stack">
-  <section class="panel"><div class="panel-head"><h2>Add files</h2><span class="tag">Telegram</span></div>
+  <section class="panel" id="uploadPanel"><div class="panel-head"><h2>Add files</h2><span class="tag">Telegram</span></div>
    <div class="field"><label for="targetFolder">Destination folder</label><select id="targetFolder"><option value="">Root folder</option></select></div>
    <div class="dropzone" id="dropzone"><div class="cloud">☁️</div><strong>Choose files from your computer</strong><p>Files are uploaded individually to Telegram. Maximum 20 MB per file.</p><button class="btn" id="chooseFiles">Browse files</button> <button class="btn" id="chooseFolder">Choose folder</button><input id="fileInput" type="file" multiple hidden><input id="folderInput" type="file" webkitdirectory multiple hidden></div>
    <div class="file-list" id="selectedFiles"></div><div class="progress-panel hidden" id="uploadProgress"><div class="progress-meta"><strong id="progressLabel">Preparing upload…</strong><span id="progressPercent">0%</span></div><div class="progress-track"><div class="progress-fill" id="progressFill"></div></div><div class="progress-meta"><span id="progressCounts">0 / 0 files</span><span id="progressBytes">0 B / 0 B</span></div></div><button class="btn primary hidden" id="startUpload" style="width:100%;margin-top:12px">Upload selected files</button>
