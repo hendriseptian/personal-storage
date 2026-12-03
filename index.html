@@ -245,7 +245,7 @@ async function loadFolders(){
    toggle.addEventListener("click",e=>{e.stopPropagation();if(!hasChildren)return;if(expandedFolders.has(path))expandedFolders.delete(path);else expandedFolders.add(path);loadFolders();});
    const label=document.createElement("button");label.className="tree-label";label.type="button";label.innerHTML='<span>'+(isYear?"🗓️":depth===0?"📁":"📂")+'</span><span>'+esc(f.folder_name)+'</span>';label.title=path;label.addEventListener("click",()=>openFolder(path));
    const count=document.createElement("span");count.className="tree-count";count.textContent=String(f.file_count||0);
-   const del=document.createElement("button");del.className="tree-delete";del.type="button";del.textContent="×";del.title="Delete empty folder";del.addEventListener("click",e=>{e.stopPropagation();deleteFolder(path);});
+   const del=document.createElement("button");del.className="tree-delete";del.type="button";del.textContent="×";del.title="Delete folder and all contents";del.addEventListener("click",e=>{e.stopPropagation();deleteFolder(path);});
    row.append(toggle,label,count,del);grid.append(row);
    if(hasChildren&&expandedFolders.has(path))renderBranch(path,depth+1);
   });
@@ -259,7 +259,22 @@ async function loadFolders(){
 }
 function renderExplorerBreadcrumb(){const box=$("explorerBreadcrumb");if(!box)return;const parts=activeFolder?activeFolder.split("/"):[];box.innerHTML='<button type="button" data-path="">PERSONAL VAULT</button>'+parts.map((part,i)=>'<span>›</span><button type="button" data-path="'+esc(parts.slice(0,i+1).join("/"))+'">'+esc(part)+'</button>').join("");box.querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{activeFolder=b.dataset.path||"";$("targetFolder").value=activeFolder;renderExplorerBreadcrumb();loadFiles().catch(e=>toast(e.message,true));}));}
 function openFolder(path){activeFolder=path;let p="";for(const part of path.split("/").slice(0,-1)){p=p?p+"/"+part:part;expandedFolders.add(p);}loadFolders().then(()=>{renderExplorerBreadcrumb();$("targetFolder").value=path;$("fileHeading").textContent=path;$("crumbView").textContent=path||"PERSONAL VAULT";$("pageTitle").textContent=path||"PERSONAL VAULT";$("pageSub").textContent="Folder contents · create subfolders, upload files, or delete items.";$("targetFolder").value=path;return loadFiles();}).catch(e=>toast(e.message,true));}
-async function deleteFolder(path){if(!confirm("Hapus folder kosong \""+path+"\"? Folder yang masih berisi file atau subfolder tidak dapat dihapus."))return;try{const result=await api("/api/folders?path="+encodeURIComponent(path),{method:"DELETE"});if(activeFolder===path){activeFolder="";$("targetFolder").value="";$("fileHeading").textContent="Recent files";}await loadDashboard();toast(result.message||"Folder berhasil dihapus.");}catch(e){toast(e.message,true);}}
+async function deleteFolder(path){
+ const confirmed=confirm("HAPUS FOLDER DAN SELURUH ISINYA?\n\n"+path+"\n\nSemua file di dalam folder dan seluruh subfolder akan dihapus dari Telegram dan PERSONAL VAULT. Tindakan ini tidak dapat dibatalkan.\n\nLanjutkan?");
+ if(!confirmed)return;
+ try{
+  const result=await api("/api/folders?path="+encodeURIComponent(path),{method:"DELETE"});
+  if(activeFolder===path||activeFolder.startsWith(path+"/")){activeFolder="PROJECT STORAGE";$("targetFolder").value=activeFolder;}
+  await loadDashboard();
+  if(result.failed_files){
+   const details=(result.failures||[]).map(x=>x.filename+": "+x.error).join("\n");
+   alert(result.message+"\nBerhasil dihapus: "+result.deleted_files+" file\nGagal: "+result.failed_files+" file\n\n"+details);
+   toast("Sebagian file gagal dihapus. Periksa laporan.",true);
+  }else{
+   toast("Folder dan "+result.deleted_files+" file berhasil dihapus.");
+  }
+ }catch(e){toast(e.message,true);}
+}
 async function loadFiles(){
  const q=$("searchInput").value.trim(),params=new URLSearchParams();if(q)params.set("q",q);if(activeFolder)params.set("folder",activeFolder);
  const r=await api("/api/files?"+params.toString()),rows=r.files||[];
