@@ -120,7 +120,22 @@ tbody tr:hover{background:#1a2736}
 .folder-entry{cursor:pointer}.folder-entry:hover{background:#1b2a3c}
 .folder-entry td:first-child{color:#e8eef8;font-weight:600}
 .folder-entry .folder-entry-icon{font-size:17px;margin-right:8px}
-#fileTable tr.folder-entry td{border-bottom:1px solid #26313d}</style></head>
+#fileTable tr.folder-entry td{border-bottom:1px solid #26313d}/* Two-pane Year > Project Explorer layout */
+.grid-main{grid-template-columns:290px minmax(0,1fr)!important;grid-template-rows:auto auto!important;align-items:start!important}
+#folderPanel{grid-column:1!important;grid-row:1 / span 2!important;height:calc(100vh - 150px);min-height:520px;position:sticky;top:12px;display:flex;flex-direction:column}
+#folderPanel .panel-head{flex:none}
+#folderGrid{flex:1;max-height:none!important;overflow:auto!important}
+#filesPanel{grid-column:2!important;grid-row:1!important;min-width:0}
+#uploadPanel{grid-column:2!important;grid-row:2!important}
+#filesPanel .panel-head{position:sticky;top:0}
+.year-tree-heading{padding:8px 7px;color:#8097b8;font-size:10px;text-transform:uppercase;letter-spacing:1.1px;border-bottom:1px solid #26364b;margin-bottom:5px}
+.tree-node.year-node>.tree-label{font-weight:700}
+.tree-node.project-node>.tree-label{font-weight:500}
+.tree-node.year-node{margin-top:3px}
+.explorer-toolbar{position:sticky;top:0;z-index:5;background:var(--bg);padding:9px 0}
+#fileHeading{overflow-wrap:anywhere}
+@media(max-width:800px){.grid-main{grid-template-columns:1fr!important;grid-template-rows:auto!important}#folderPanel{grid-column:1!important;grid-row:1!important;position:static;height:auto;min-height:0}#folderGrid{max-height:260px!important}#filesPanel{grid-column:1!important;grid-row:2!important}#uploadPanel{grid-column:1!important;grid-row:3!important}}
+</style></head>
 <body>
 <div class="app">
 <aside class="sidebar">
@@ -196,25 +211,30 @@ async function loadStats(){const s=await api("/api/stats");$("totalFiles").textC
 async function loadFolders(){
  const r=await api("/api/folders");allFolders=r.folders||[];
  const grid=$("folderGrid");grid.innerHTML="";
+ const root=allFolders.find(f=>f.folder_path==="PROJECT STORAGE")||null;
+ const rootPath=root?root.folder_path:"";
+ if(root&&(!activeFolder||activeFolder==="")){activeFolder=rootPath;expandedFolders.add(rootPath);}
  const childrenOf=parent=>allFolders.filter(f=>{const p=String(f.folder_path||"").split("/");return p.length===(parent?parent.split("/").length+1:1)&&p.slice(0,-1).join("/")===parent;});
+ const heading=document.createElement("div");heading.className="year-tree-heading";heading.textContent="Years & projects";grid.append(heading);
  const renderBranch=(parent,depth=0)=>{
   childrenOf(parent).forEach(f=>{
    const path=f.folder_path,children=childrenOf(path),hasChildren=children.length>0;
-   const row=document.createElement("div");row.className="tree-node"+(activeFolder===path?" active":"");row.style.paddingLeft=(5+depth*15)+"px";
-   const toggle=document.createElement("button");toggle.className="tree-toggle"+(hasChildren?"":" spacer");toggle.type="button";toggle.textContent=hasChildren?(expandedFolders.has(path)?"▾":"▸"):"·";
+   const isYear=/^(19|20)\d{2}$/.test(f.folder_name);
+   const row=document.createElement("div");row.className="tree-node "+(isYear?"year-node":"project-node")+(activeFolder===path?" active":"");row.style.paddingLeft=(5+depth*15)+"px";
+   const toggle=document.createElement("button");toggle.className="tree-toggle"+(hasChildren?"":" spacer");toggle.type="button";toggle.textContent=hasChildren?(expandedFolders.has(path)?"▾":"▸"):"·";toggle.title=hasChildren?"Expand/collapse":"No subfolders";
    toggle.addEventListener("click",e=>{e.stopPropagation();if(!hasChildren)return;if(expandedFolders.has(path))expandedFolders.delete(path);else expandedFolders.add(path);loadFolders();});
-   const label=document.createElement("button");label.className="tree-label";label.type="button";label.innerHTML='<span>📁</span><span>'+esc(f.folder_name)+'</span>';label.title=path;label.addEventListener("click",()=>openFolder(path));
+   const label=document.createElement("button");label.className="tree-label";label.type="button";label.innerHTML='<span>'+(isYear?"🗓️":depth===0?"📁":"📂")+'</span><span>'+esc(f.folder_name)+'</span>';label.title=path;label.addEventListener("click",()=>openFolder(path));
    const count=document.createElement("span");count.className="tree-count";count.textContent=String(f.file_count||0);
    const del=document.createElement("button");del.className="tree-delete";del.type="button";del.textContent="×";del.title="Delete empty folder";del.addEventListener("click",e=>{e.stopPropagation();deleteFolder(path);});
    row.append(toggle,label,count,del);grid.append(row);
    if(hasChildren&&expandedFolders.has(path))renderBranch(path,depth+1);
   });
  };
- renderBranch("");
- if(!allFolders.length)grid.innerHTML='<div class="empty">No folders yet. Create a folder or upload a project folder.</div>';
+ renderBranch(rootPath);
+ if(!allFolders.length)grid.innerHTML='<div class="empty">No folders yet. Create a year folder or upload a project.</div>';
  const sel=$("targetFolder"),current=sel.value;
  sel.innerHTML='<option value="">Root folder</option>'+allFolders.map(f=>'<option value="'+esc(f.folder_path)+'">'+esc(f.folder_path)+'</option>').join("");
- if([...sel.options].some(o=>o.value===current))sel.value=current;
+ if([...sel.options].some(o=>o.value===current))sel.value=current;else if(activeFolder)sel.value=activeFolder;
  renderExplorerBreadcrumb();
 }
 function renderExplorerBreadcrumb(){const box=$("explorerBreadcrumb");if(!box)return;const parts=activeFolder?activeFolder.split("/"):[];box.innerHTML='<button type="button" data-path="">PERSONAL VAULT</button>'+parts.map((part,i)=>'<span>›</span><button type="button" data-path="'+esc(parts.slice(0,i+1).join("/"))+'">'+esc(part)+'</button>').join("");box.querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{activeFolder=b.dataset.path||"";$("targetFolder").value=activeFolder;renderExplorerBreadcrumb();loadFiles().catch(e=>toast(e.message,true));}));}
