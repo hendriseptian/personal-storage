@@ -171,7 +171,9 @@ tbody tr:hover{background:#1a2736}
 @media(max-width:700px){.app,.app.sidebar-collapsed{grid-template-columns:1fr}.sidebar-toggle{display:none}}
 /* Upload failure reports */
 #reportsPanel{min-width:0;grid-column:2!important;grid-row:1!important;width:100%;align-self:start}#reportsPanel .table-wrap{margin-top:10px}#reportsPanel td{vertical-align:top;overflow-wrap:anywhere}#reportsPanel .report-error{color:#ffaaaa;white-space:normal;max-width:460px}#reportsPanel .report-status{display:inline-block;padding:3px 8px;border-radius:20px;background:#45252b;color:#ffb4b4;font-size:10px}
-.brand-mark img{display:block;width:100%;height:100%;object-fit:contain;border-radius:inherit}</style><link rel="icon" type="image/png" sizes="32x32" href="./favicon.png">
+.brand-mark img{display:block;width:100%;height:100%;object-fit:contain;border-radius:inherit}/* Secure in-app file preview */
+.preview-backdrop{position:fixed;inset:0;z-index:1000;background:rgba(3,8,18,.88);display:flex;align-items:center;justify-content:center;padding:22px}.preview-window{width:min(1100px,96vw);height:min(850px,92vh);background:#101a2a;border:1px solid #34445e;border-radius:14px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 80px #0009}.preview-head{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid #2b3a50}.preview-title{font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.preview-spacer{flex:1}.preview-body{flex:1;min-height:0;background:#080d16;display:flex;align-items:center;justify-content:center}.preview-body iframe{width:100%;height:100%;border:0;background:#fff}.preview-body img{max-width:100%;max-height:100%;object-fit:contain}.preview-hint{color:#a9b8ce;text-align:center;padding:24px}.file-entry{cursor:default}.file-entry:hover{background:#17253a}.file-entry td:first-child{cursor:zoom-in}
+</style><link rel="icon" type="image/png" sizes="32x32" href="./favicon.png">
 <link rel="shortcut icon" href="./favicon.png">
 </head>
 <body>
@@ -236,6 +238,7 @@ tbody tr:hover{background:#1a2736}
 </section><footer><span>PERSONAL VAULT · Personal file management</span><span>Connected to Cloudflare Worker and Telegram</span></footer>
 </main></div>
 <div class="modal-backdrop" id="loginModal"><form class="modal" id="loginForm"><div class="brand" style="padding:0 0 16px"><div class="brand-mark"><img src="./favicon.png" alt="PERSONAL VAULT"></div><div><strong>PERSONAL VAULT</strong><small>Secure owner login</small></div></div><h2>Welcome back</h2><p>Masukkan password untuk membuka penyimpanan pribadi Anda.</p><div class="field"><label for="passwordInput">Vault password</label><input id="passwordInput" type="password" autocomplete="current-password" required placeholder="Masukkan password"></div><div class="error" id="loginError"></div><button class="btn primary" id="loginSubmit" type="submit">Login to Vault</button></form></div>
+<div class="preview-backdrop hidden" id="previewModal" role="dialog" aria-modal="true" aria-label="File preview"><div class="preview-window"><div class="preview-head"><div class="preview-title" id="previewTitle">Preview</div><div class="preview-spacer"></div><button class="btn" id="previewOpen" type="button">Open in new tab</button><button class="btn" id="previewClose" type="button">Close</button></div><div class="preview-body" id="previewBody"><div class="preview-hint">Loading preview…</div></div></div></div>
 <div id="toast" class="toast hidden"></div>
 <script>
 const API_BASE = "https://personal-vault-api.hendriseptian25.workers.dev";
@@ -317,6 +320,18 @@ async function deleteFolder(path){
   }
  }catch(e){toast(e.message,true);}
 }
+let previewObjectUrl="";
+function closePreview(){ $("previewModal").classList.add("hidden");$("previewBody").innerHTML="";if(previewObjectUrl){URL.revokeObjectURL(previewObjectUrl);previewObjectUrl="";}}
+async function previewFile(id,name){
+ const ext=(name.split(".").pop()||"").toLowerCase();const isPdf=ext==="pdf",isImage=["jpg","jpeg","png","gif","webp","bmp"].includes(ext);
+ if(!isPdf&&!isImage){toast("Preview hanya tersedia untuk PDF dan file gambar.",true);return;}
+ $("previewTitle").textContent=name;$("previewBody").innerHTML='<div class="preview-hint">Memuat preview…</div>';$("previewModal").classList.remove("hidden");
+ try{const res=await fetch(API_BASE+"/api/files/"+encodeURIComponent(id)+"/preview",{headers:{Authorization:"Bearer "+token}});if(!res.ok){let d={};try{d=await res.json();}catch{}throw new Error(d.error||("Preview gagal ("+res.status+")"));}const blob=await res.blob();previewObjectUrl=URL.createObjectURL(blob);$("previewBody").innerHTML=isPdf?'<iframe title="PDF preview"></iframe>':'<img alt="'+esc(name)+'">';if(isPdf)$("previewBody").querySelector("iframe").src=previewObjectUrl;else $("previewBody").querySelector("img").src=previewObjectUrl;$("previewOpen").onclick=()=>window.open(previewObjectUrl,"_blank","noopener");}
+ catch(e){$("previewBody").innerHTML='<div class="preview-hint">'+esc(e.message)+'</div>';toast(e.message,true);}
+}
+$("previewClose").addEventListener("click",closePreview);
+$("previewModal").addEventListener("click",e=>{if(e.target===$("previewModal"))closePreview();});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("previewModal").classList.contains("hidden"))closePreview();});
 async function loadFiles(){
  const q=$("searchInput").value.trim(),params=new URLSearchParams();if(q)params.set("q",q);if(activeFolder)params.set("folder",activeFolder);
  const r=await api("/api/files?"+params.toString()),rows=r.files||[];
@@ -325,9 +340,10 @@ async function loadFiles(){
  $("fileCountTag").textContent=(childFolders.length+rows.length)+" items";
  const body=$("fileTable");let html="";
  childFolders.forEach(f=>{html+='<tr class="folder-entry" data-folder-path="'+esc(f.folder_path)+'"><td><span class="folder-entry-icon">📁</span>'+esc(f.folder_name)+'</td><td>'+esc(f.folder_path)+'</td><td>—</td><td>—</td><td><span class="tag">Folder</span></td><td>Open ›</td></tr>';});
- rows.forEach(f=>{html+='<tr><td><strong>'+esc(f.original_filename)+'</strong><br><span style="color:#7186a4;font-size:10px">'+esc(f.relative_path)+'</span></td><td>'+esc(f.folder_path||"Root")+'</td><td>'+fmtBytes(f.file_size)+'</td><td>'+esc(f.uploaded_at||"—")+'</td><td><span class="tag">'+esc(f.status||"stored")+'</span></td><td style="white-space:nowrap"><button class="btn download-btn" data-id="'+Number(f.id)+'">Download</button> <button class="btn danger delete-btn" data-id="'+Number(f.id)+'">Delete</button></td></tr>';});
+ rows.forEach(f=>{html+='<tr class="file-entry" data-id="'+Number(f.id)+'" data-name="'+esc(f.original_filename)+'" title="Double-click to preview PDF or image"><td><strong>'+esc(f.original_filename)+'</strong><br><span style="color:#7186a4;font-size:10px">'+esc(f.relative_path)+'</span></td><td>'+esc(f.folder_path||"Root")+'</td><td>'+fmtBytes(f.file_size)+'</td><td>'+esc(f.uploaded_at||"—")+'</td><td><span class="tag">'+esc(f.status||"stored")+'</span></td><td style="white-space:nowrap"><button class="btn download-btn" data-id="'+Number(f.id)+'">Download</button> <button class="btn danger delete-btn" data-id="'+Number(f.id)+'">Delete</button></td></tr>';});
  body.innerHTML=html||'<tr><td colspan="6"><div class="empty"><div style="font-size:25px">🗂️</div><strong>This folder is empty</strong><br><span>Create a subfolder or upload files here.</span></div></td></tr>';
  body.querySelectorAll(".folder-entry").forEach(row=>row.addEventListener("click",()=>openFolder(row.dataset.folderPath)));
+ body.querySelectorAll(".file-entry").forEach(row=>row.addEventListener("dblclick",()=>previewFile(row.dataset.id,row.dataset.name)));
  body.querySelectorAll(".download-btn").forEach(b=>b.addEventListener("click",()=>{const row=rows.find(f=>String(f.id)===b.dataset.id);downloadFile(b.dataset.id,row?.original_filename||"download",b);}));
  body.querySelectorAll(".delete-btn").forEach(b=>b.addEventListener("click",()=>deleteFile(b.dataset.id,b)));
  $("fileHeading").textContent=activeFolder||"PERSONAL VAULT";
