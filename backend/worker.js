@@ -5,7 +5,7 @@
  * Variables: ALLOWED_ORIGIN, TELEGRAM_CHAT_ID, TELEGRAM_TOPIC_ID
  * Secrets: VAULT_PASSWORD, SESSION_SECRET, TELEGRAM_BOT_TOKEN
  */
-const VERSION = "1.3.0";
+const VERSION = "1.4.0";
 const MAX_FILE = 20 * 1024 * 1024;
 const SESSION_TTL = 30 * 24 * 60 * 60;
 
@@ -101,6 +101,12 @@ async function api(req, env) {
     catch(e) { return reply({error:e.message},400); }
   }
   if (m==="DELETE" && u.pathname==="/api/folders") {
+    const authBody=await req.json().catch(()=>null);
+    const supplied=String(authBody?.password||"");
+    const expected=String(env.VAULT_PASSWORD||"");
+    if(!expected||!supplied||supplied.length>256||supplied!==expected){
+      return reply({error:"Password salah. Folder tidak dihapus."},401);
+    }
     const raw=u.searchParams.get("path")||"";
     let path; try { path=cleanPath(raw); } catch(e) { return reply({error:e.message},400); }
     if (!path) return reply({error:"Root folder tidak dapat dihapus."},400);
