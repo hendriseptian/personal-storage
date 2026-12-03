@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0b1220">
+  <title>PERSONAL VAULT</title>
+  <style>
+    :root{
+      --bg:#0b1220;--panel:#111b2e;--panel2:#162238;--line:#24334d;
+      --text:#e8eef8;--muted:#91a2bd;--accent:#69a7ff;--accent2:#397ee8;
+      --green:#45c49a;--yellow:#e7b85c;--red:#ed7777;--radius:14px;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 Inter,Segoe UI,Arial,sans-serif}
+    button,input{font:inherit}
+    button{cursor:pointer}
+    .app{min-height:100vh;display:grid;grid-template-columns:252px 1fr}
+    .sidebar{background:#0e1727;border-right:1px solid var(--line);padding:22px 16px;display:flex;flex-direction:column;gap:22px}
+    .brand{display:flex;align-items:center;gap:11px;padding:2px 8px}
+    .brand-mark{width:38px;height:38px;border-radius:12px;background:linear-gradient(135deg,#6eafff,#3677df);display:grid;place-items:center;font-weight:800;color:#fff;font-size:18px}
+    .brand strong{display:block;font-size:14px;letter-spacing:1.2px}
+    .brand small{color:var(--muted);font-size:11px}
+    .nav-label{font-size:10px;text-transform:uppercase;letter-spacing:1.5px;color:#6f829f;padding:0 10px;margin-bottom:7px}
+    .nav{display:grid;gap:5px}
+    .nav button{border:0;background:transparent;color:#aebbd0;text-align:left;padding:10px 12px;border-radius:9px;display:flex;align-items:center;gap:11px}
+    .nav button:hover,.nav button.active{background:#1a2a43;color:#fff}
+    .nav button.active{box-shadow:inset 3px 0 var(--accent)}
+    .nav .ico{width:20px;text-align:center;font-size:16px}
+    .side-bottom{margin-top:auto;border:1px solid var(--line);background:#111d30;border-radius:12px;padding:13px}
+    .side-bottom strong{font-size:12px}
+    .side-bottom p{margin:5px 0 0;color:var(--muted);font-size:11px}
+    main{min-width:0}
+    .topbar{height:72px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 32px;gap:20px;background:rgba(11,18,32,.86)}
+    .crumb{color:var(--muted);font-size:12px}.crumb b{color:var(--text);font-weight:600}
+    .top-actions{display:flex;align-items:center;gap:10px}
+    .status{font-size:11px;color:var(--yellow);border:1px solid #594b2c;background:#292315;padding:5px 9px;border-radius:20px}
+    .avatar{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:#243b5d;color:#b9d5ff;font-weight:700}
+    .content{max-width:1440px;margin:auto;padding:30px 32px 48px}
+    .welcome{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;margin-bottom:25px}
+    h1{font-size:25px;letter-spacing:-.5px;margin:0 0 5px}
+    .sub{color:var(--muted);margin:0}
+    .btn{border:1px solid var(--line);background:#17243a;color:var(--text);padding:10px 14px;border-radius:9px;font-weight:600}
+    .btn.primary{background:var(--accent2);border-color:var(--accent2);color:#fff}
+    .btn:disabled{opacity:.45;cursor:not-allowed}
+    .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:23px}
+    .stat,.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius)}
+    .stat{padding:17px}
+    .stat-top{display:flex;justify-content:space-between;color:var(--muted);font-size:12px}
+    .stat-icon{width:30px;height:30px;border-radius:9px;background:#1b3151;display:grid;place-items:center;color:#9cc5ff}
+    .stat-value{font-size:25px;font-weight:700;margin:10px 0 2px}
+    .stat-note{color:var(--muted);font-size:11px}
+    .grid-main{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(280px,.85fr);gap:16px}
+    .panel{padding:19px}
+    .panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+    .panel-head h2{font-size:15px;margin:0}
+    .panel-head a{color:var(--accent);font-size:12px;text-decoration:none}
+    .folder-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+    .folder{border:1px solid var(--line);background:#142138;border-radius:11px;padding:13px;min-width:0}
+    .folder .folder-icon{font-size:20px;margin-bottom:10px}
+    .folder strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
+    .folder small{color:var(--muted);font-size:11px}
+    .folder.root{border-style:dashed;background:transparent;display:flex;align-items:center;justify-content:center;min-height:104px;color:var(--muted);text-align:center}
+    .search-row{display:flex;gap:9px;margin:20px 0 13px}
+    .search{position:relative;flex:1}
+    .search input{width:100%;background:#0d1728;border:1px solid var(--line);border-radius:9px;padding:11px 13px 11px 37px;color:var(--text);outline:none}
+    .search input:focus{border-color:var(--accent)}
+    .search span{position:absolute;left:13px;top:9px;color:var(--muted)}
+    .table-wrap{overflow-x:auto}
+    table{width:100%;border-collapse:collapse;min-width:590px}
+    th{text-align:left;color:#8294af;font-size:10px;text-transform:uppercase;letter-spacing:1px;font-weight:600;padding:11px 10px;border-bottom:1px solid var(--line)}
+    td{padding:13px 10px;border-bottom:1px solid #1e2b41;color:#c9d5e7;font-size:12px}
+    .empty{text-align:center;padding:28px 10px;color:var(--muted)}
+    .empty .empty-icon{font-size:26px;margin-bottom:7px}
+    .tag{display:inline-block;padding:3px 7px;border-radius:20px;background:#1d3555;color:#a8ceff;font-size:10px}
+    .right-stack{display:grid;gap:16px;align-content:start}
+    .dropzone{border:1px dashed #45618a;border-radius:12px;padding:23px 15px;text-align:center;background:#101d31}
+    .dropzone .cloud{font-size:28px;margin-bottom:8px}
+    .dropzone strong{display:block;font-size:13px}
+    .dropzone p{color:var(--muted);font-size:11px;margin:5px 0 13px}
+    .file-list{margin-top:12px;display:grid;gap:7px}
+    .picked{display:flex;justify-content:space-between;gap:10px;background:#17243a;padding:8px 10px;border-radius:8px;font-size:11px}
+    .picked span:last-child{color:var(--muted);white-space:nowrap}
+    .notice{border:1px solid #574a2d;background:#282315;color:#d9c18d;border-radius:10px;padding:12px;font-size:11px}
+    .activity{display:grid;gap:13px}
+    .activity-item{display:flex;gap:10px;align-items:flex-start}
+    .activity-dot{width:8px;height:8px;border-radius:50%;background:#527fb9;margin-top:5px;flex:none}
+    .activity-item strong{display:block;font-size:12px}
+    .activity-item small{color:var(--muted);font-size:11px}
+    footer{padding:22px 32px;border-top:1px solid var(--line);color:#667894;font-size:11px;display:flex;justify-content:space-between;gap:12px}
+    .mobile-menu{display:none}
+    @media(max-width:1050px){.stats{grid-template-columns:repeat(2,1fr)}.grid-main{grid-template-columns:1fr}.right-stack{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:700px){
+      .app{grid-template-columns:1fr}.sidebar{display:none}.topbar{height:60px;padding:0 16px}.mobile-menu{display:inline-block;background:none;border:0;color:var(--text);font-size:20px}
+      .content{padding:23px 15px 35px}.welcome{align-items:flex-start;flex-direction:column}.welcome .btn{width:100%}
+      .stats{gap:9px}.stat{padding:13px}.stat-value{font-size:21px}.folder-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+      .right-stack{grid-template-columns:1fr}.top-actions .status{display:none}footer{padding:18px 15px;flex-direction:column}
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">PV</div>
+      <div><strong>PERSONAL VAULT</strong><small>Private file storage</small></div>
+    </div>
+    <div>
+      <div class="nav-label">Workspace</div>
+      <nav class="nav">
+        <button class="active" data-view="dashboard"><span class="ico">▦</span>Dashboard</button>
+        <button data-view="files"><span class="ico">▤</span>All Files</button>
+        <button data-view="folders"><span class="ico">▣</span>Folders</button>
+        <button data-view="recent"><span class="ico">◷</span>Recent Files</button>
+      </nav>
+    </div>
+    <div>
+      <div class="nav-label">Categories</div>
+      <nav class="nav">
+        <button data-category="Engineering"><span class="ico">⚙</span>Engineering</button>
+        <button data-category="Digital Projects"><span class="ico">⌘</span>Digital Projects</button>
+        <button data-category="Documents"><span class="ico">▧</span>Documents</button>
+        <button data-category="Media & Photos"><span class="ico">▣</span>Media & Photos</button>
+        <button data-category="Knowledge"><span class="ico">◈</span>Knowledge</button>
+        <button data-category="Archive"><span class="ico">▤</span>Archive</button>
+      </nav>
+    </div>
+    <div class="side-bottom">
+      <strong>Telegram Storage</strong>
+      <p>File originals will be stored in your private Telegram vault. Connection setup is the next step.</p>
+    </div>
+  </aside>
+
+  <main>
+    <header class="topbar">
+      <div style="display:flex;align-items:center;gap:12px">
+        <button class="mobile-menu" aria-label="Menu">☰</button>
+        <div class="crumb">PERSONAL VAULT <span style="color:#536782">/</span> <b id="crumbView">Dashboard</b></div>
+      </div>
+      <div class="top-actions"><span class="status">● Backend not connected</span><div class="avatar">H</div></div>
+    </header>
+
+    <section class="content">
+      <div class="welcome">
+        <div><h1 id="pageTitle">Good day. Your files, organized.</h1><p class="sub" id="pageSub">A single place for your personal documents and project files.</p></div>
+        <button class="btn primary" id="uploadTop" type="button">＋ Select files</button>
+      </div>
+
+      <div class="stats">
+        <div class="stat"><div class="stat-top"><span>Total files</span><span class="stat-icon">▤</span></div><div class="stat-value" id="totalFiles">—</div><div class="stat-note">Waiting for database connection</div></div>
+        <div class="stat"><div class="stat-top"><span>Folders</span><span class="stat-icon">▣</span></div><div class="stat-value" id="totalFolders">—</div><div class="stat-note">Virtual folder index</div></div>
+        <div class="stat"><div class="stat-top"><span>Storage used</span><span class="stat-icon">◫</span></div><div class="stat-value" id="storageUsed">—</div><div class="stat-note">Calculated from indexed files</div></div>
+        <div class="stat"><div class="stat-top"><span>AI processed</span><span class="stat-icon">✧</span></div><div class="stat-value" id="aiProcessed">—</div><div class="stat-note">Metadata and summaries</div></div>
+      </div>
+
+      <div class="grid-main">
+        <div>
+          <section class="panel">
+            <div class="panel-head"><h2>Folders</h2><a href="#" id="viewFolders">View all</a></div>
+            <div class="folder-grid" id="folderGrid">
+              <div class="folder"><div class="folder-icon">⚙️</div><strong>Engineering</strong><small>Vault category</small></div>
+              <div class="folder"><div class="folder-icon">💻</div><strong>Digital Projects</strong><small>Vault category</small></div>
+              <div class="folder"><div class="folder-icon">📄</div><strong>Documents</strong><small>Vault category</small></div>
+              <div class="folder"><div class="folder-icon">🖼️</div><strong>Media & Photos</strong><small>Vault category</small></div>
+              <div class="folder"><div class="folder-icon">📚</div><strong>Knowledge</strong><small>Vault category</small></div>
+              <div class="folder"><div class="folder-icon">🗄️</div><strong>Archive</strong><small>Vault category</small></div>
+            </div>
+          </section>
+
+          <section class="panel" style="margin-top:16px">
+            <div class="panel-head"><h2 id="fileHeading">Recent files</h2><span class="tag">Live data pending</span></div>
+            <div class="search-row">
+              <div class="search"><span>⌕</span><input id="searchInput" type="search" placeholder="Search filename, tag, document number..."></div>
+              <button class="btn" id="clearSearch" type="button">Clear</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>File name</th><th>Folder</th><th>Type</th><th>Updated</th><th>Status</th></tr></thead>
+                <tbody id="fileTable"><tr><td colspan="5"><div class="empty"><div class="empty-icon">🗂️</div><strong>No files loaded yet</strong><br><span>Connect the backend to display your indexed files here.</span></div></td></tr></tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+
+        <div class="right-stack">
+          <section class="panel">
+            <div class="panel-head"><h2>Add files</h2><span class="tag">Upload setup pending</span></div>
+            <div class="dropzone" id="dropzone">
+              <div class="cloud">☁️</div><strong>Choose files from your computer</strong>
+              <p>Individual files will be sent to Telegram storage after backend integration.</p>
+              <button class="btn" id="chooseFiles" type="button">Browse files</button>
+              <input id="fileInput" type="file" multiple hidden>
+            </div>
+            <div class="file-list" id="selectedFiles"></div>
+            <div class="notice" style="margin-top:13px">Selection preview only. Files are not uploaded or stored yet. Do not delete local copies until upload and restore tests pass.</div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head"><h2>Storage architecture</h2><span class="tag">Planned</span></div>
+            <div class="activity">
+              <div class="activity-item"><span class="activity-dot"></span><div><strong>GitHub Pages</strong><small>Web interface</small></div></div>
+              <div class="activity-item"><span class="activity-dot"></span><div><strong>Cloudflare Worker</strong><small>Secure API and upload gateway</small></div></div>
+              <div class="activity-item"><span class="activity-dot"></span><div><strong>Cloudflare D1</strong><small>Folders, file index and metadata</small></div></div>
+              <div class="activity-item"><span class="activity-dot"></span><div><strong>Telegram</strong><small>Original file storage</small></div></div>
+              <div class="activity-item"><span class="activity-dot"></span><div><strong>Gemini AI</strong><small>Document identification and metadata extraction</small></div></div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </section>
+    <footer><span>PERSONAL VAULT · Personal file management</span><span>Frontend preview · API integration pending</span></footer>
+  </main>
+</div>
+<script>
+  const input = document.getElementById('fileInput');
+  const selected = document.getElementById('selectedFiles');
+  const fmt = bytes => bytes < 1024*1024 ? (bytes/1024).toFixed(1)+' KB' : (bytes/1024/1024).toFixed(2)+' MB';
+  function showFiles(files){
+    selected.innerHTML = '';
+    [...files].forEach(file => {
+      const row = document.createElement('div');
+      row.className = 'picked';
+      const name = document.createElement('span'); name.textContent = file.name;
+      const size = document.createElement('span'); size.textContent = fmt(file.size);
+      row.append(name,size); selected.append(row);
+    });
+    if(files.length){
+      const note=document.createElement('div');note.className='sub';note.style.fontSize='11px';
+      note.textContent=files.length+' file dipilih · belum diunggah';selected.append(note);
+    }
+  }
+  document.getElementById('chooseFiles').addEventListener('click',()=>input.click());
+  document.getElementById('uploadTop').addEventListener('click',()=>input.click());
+  input.addEventListener('change',()=>showFiles(input.files));
+  const drop = document.getElementById('dropzone');
+  drop.addEventListener('dragover',e=>{e.preventDefault();drop.style.borderColor='var(--accent)'});
+  drop.addEventListener('dragleave',()=>drop.style.borderColor='#45618a');
+  drop.addEventListener('drop',e=>{e.preventDefault();drop.style.borderColor='#45618a';showFiles(e.dataTransfer.files)});
+  document.getElementById('clearSearch').addEventListener('click',()=>document.getElementById('searchInput').value='');
+  const views = {
+    dashboard:['Dashboard','Good day. Your files, organized.','A single place for your personal documents and project files.','Recent files'],
+    files:['All Files','All your files in one place.','Browse and search your indexed documents.','All files'],
+    folders:['Folders','Your folder structure.','Organize files with virtual folders and categories.','Files in folders'],
+    recent:['Recent Files','Recently added to your vault.','Your latest stored files will appear here.','Recent files']
+  };
+  document.querySelectorAll('[data-view]').forEach(btn=>btn.addEventListener('click',()=>{
+    document.querySelectorAll('[data-view]').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    const v=views[btn.dataset.view];document.getElementById('crumbView').textContent=v[0];
+    document.getElementById('pageTitle').textContent=v[1];document.getElementById('pageSub').textContent=v[2];
+    document.getElementById('fileHeading').textContent=v[3];
+  }));
+  document.getElementById('viewFolders').addEventListener('click',e=>{e.preventDefault();document.querySelector('[data-view="folders"]').click()});
+  document.querySelectorAll('[data-category]').forEach(btn=>btn.addEventListener('click',()=>{
+    document.querySelectorAll('[data-view]').forEach(b=>b.classList.remove('active'));
+    document.getElementById('crumbView').textContent=btn.dataset.category;
+    document.getElementById('pageTitle').textContent=btn.dataset.category;
+    document.getElementById('pageSub').textContent='Category view · data will load after backend integration.';
+    document.getElementById('fileHeading').textContent='Files · '+btn.dataset.category;
+  }));
+</script>
+</body>
+</html>
