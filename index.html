@@ -171,13 +171,13 @@ tbody tr:hover{background:#1a2736}
 @media(max-width:700px){.app,.app.sidebar-collapsed{grid-template-columns:1fr}.sidebar-toggle{display:none}}
 /* Upload failure reports */
 #reportsPanel{min-width:0;grid-column:2!important;grid-row:1!important;width:100%;align-self:start}#reportsPanel .table-wrap{margin-top:10px}#reportsPanel td{vertical-align:top;overflow-wrap:anywhere}#reportsPanel .report-error{color:#ffaaaa;white-space:normal;max-width:460px}#reportsPanel .report-status{display:inline-block;padding:3px 8px;border-radius:20px;background:#45252b;color:#ffb4b4;font-size:10px}
-</style><link rel="icon" type="image/png" sizes="32x32" href="./favicon.png">
+.brand-mark img{display:block;width:100%;height:100%;object-fit:contain;border-radius:inherit}</style><link rel="icon" type="image/png" sizes="32x32" href="./favicon.png">
 <link rel="shortcut icon" href="./favicon.png">
 </head>
 <body>
 <div class="app">
 <aside class="sidebar">
- <div class="brand"><button class="brand-mark" id="brandExpand" type="button" title="Expand navigation" aria-label="Expand navigation">PV</button><div class="brand-copy"><strong>PERSONAL VAULT</strong><small>Private file storage</small></div><button class="sidebar-toggle" id="sidebarToggle" type="button" title="Minimize sidebar" aria-label="Minimize sidebar">‹</button></div>
+ <div class="brand"><button class="brand-mark" id="brandExpand" type="button" title="Expand navigation" aria-label="Expand navigation"><img src="./favicon.png" alt="PERSONAL VAULT"></button><div class="brand-copy"><strong>PERSONAL VAULT</strong><small>Private file storage</small></div><button class="sidebar-toggle" id="sidebarToggle" type="button" title="Minimize sidebar" aria-label="Minimize sidebar">‹</button></div>
  <div><div class="nav-label">Workspace</div><nav class="nav">
   <button class="active" data-view="dashboard"><span class="ico">▦</span>Dashboard</button><button data-view="files"><span class="ico">▤</span>All Files</button><button data-view="folders"><span class="ico">▣</span>Folders</button><button data-view="recent"><span class="ico">◷</span>Recent Files</button><button data-view="reports"><span class="ico">⚠</span>Upload Reports</button>
  </nav></div>
@@ -235,7 +235,7 @@ tbody tr:hover{background:#1a2736}
  </div></div>
 </section><footer><span>PERSONAL VAULT · Personal file management</span><span>Connected to Cloudflare Worker and Telegram</span></footer>
 </main></div>
-<div class="modal-backdrop" id="loginModal"><form class="modal" id="loginForm"><div class="brand" style="padding:0 0 16px"><div class="brand-mark">PV</div><div><strong>PERSONAL VAULT</strong><small>Secure owner login</small></div></div><h2>Welcome back</h2><p>Masukkan password untuk membuka penyimpanan pribadi Anda.</p><div class="field"><label for="passwordInput">Vault password</label><input id="passwordInput" type="password" autocomplete="current-password" required placeholder="Masukkan password"></div><div class="error" id="loginError"></div><button class="btn primary" id="loginSubmit" type="submit">Login to Vault</button></form></div>
+<div class="modal-backdrop" id="loginModal"><form class="modal" id="loginForm"><div class="brand" style="padding:0 0 16px"><div class="brand-mark"><img src="./favicon.png" alt="PERSONAL VAULT"></div><div><strong>PERSONAL VAULT</strong><small>Secure owner login</small></div></div><h2>Welcome back</h2><p>Masukkan password untuk membuka penyimpanan pribadi Anda.</p><div class="field"><label for="passwordInput">Vault password</label><input id="passwordInput" type="password" autocomplete="current-password" required placeholder="Masukkan password"></div><div class="error" id="loginError"></div><button class="btn primary" id="loginSubmit" type="submit">Login to Vault</button></form></div>
 <div id="toast" class="toast hidden"></div>
 <script>
 const API_BASE = "https://personal-vault-api.hendriseptian25.workers.dev";
