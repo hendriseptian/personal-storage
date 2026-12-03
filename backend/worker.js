@@ -5,7 +5,7 @@
  * Variables: ALLOWED_ORIGIN, TELEGRAM_CHAT_ID, TELEGRAM_TOPIC_ID
  * Secrets: VAULT_PASSWORD, SESSION_SECRET, TELEGRAM_BOT_TOKEN
  */
-const VERSION = "1.4.0";
+const VERSION = "1.5.0";
 const MAX_FILE = 20 * 1024 * 1024;
 const SESSION_TTL = 30 * 24 * 60 * 60;
 
@@ -82,6 +82,21 @@ async function api(req, env) {
   }
   if (!(await authenticated(req,env))) return reply({error:"Unauthorized"},401);
 
+  if (m==="GET" && u.pathname==="/api/reports") {
+    const r=await env.DB.prepare("SELECT e.id,e.job_id,e.relative_path,e.error_message,e.attempt_count,e.status,e.created_at,COALESCE(f.folder_path,'Root') folder_path FROM project_upload_errors e LEFT JOIN project_folders f ON e.job_id IS NULL OR 1=0 ORDER BY e.created_at DESC,e.id DESC LIMIT 500").all();
+    return reply({reports:r.results||[]});
+  }
+  if (m==="POST" && u.pathname==="/api/reports") {
+    const body=await req.json().catch(()=>null);
+    if(!body?.relative_path||!body?.error_message)return reply({error:"relative_path and error_message are required"},400);
+    try{
+      const relative=cleanPath(body.relative_path);
+      const folder=cleanPath(body.folder_path||"");
+      const message=String(body.error_message).slice(0,1500);
+      await env.DB.prepare("INSERT INTO project_upload_errors(job_id,relative_path,error_message,attempt_count,status) VALUES(NULL,?,?,1,'failed')").bind([folder,relative].filter(Boolean).join("/")||relative,message).run();
+      return reply({ok:true});
+    }catch(e){return reply({error:e.message||"Could not save report"},400);}
+  }
   if (m==="GET" && u.pathname==="/api/stats") {
     const [f,d,b,a]=await Promise.all([
       env.DB.prepare("SELECT COUNT(*) n FROM project_files").first(),
