@@ -5,7 +5,7 @@
  * Variables: ALLOWED_ORIGIN, TELEGRAM_CHAT_ID, TELEGRAM_TOPIC_ID
  * Secrets: VAULT_PASSWORD, SESSION_SECRET, TELEGRAM_BOT_TOKEN
  */
-const VERSION = "1.9.0";;
+const VERSION = "1.9.1";
 const MAX_FILE = 20 * 1024 * 1024;
 const SESSION_TTL = 30 * 24 * 60 * 60;
 
@@ -61,10 +61,37 @@ async function telegramUpload(env, file, folder) {
   form.append("message_thread_id", env.TELEGRAM_TOPIC_ID);
   form.append("document", file, cleanName(file.name));
   form.append("caption", ("PERSONAL STORAGE\nFolder: " + (folder || "/")).slice(0,900));
-  const r = await fetch("https://api.telegram.org/bot"+env.TELEGRAM_BOT_TOKEN+"/sendDocument",{method:"POST",body:form});
-  const j = await r.json().catch(()=>null);
-  if (!r.ok || !j?.ok) { const error=new Error(j?.description || "Telegram upload failed"); error.retryAfter=Number(j?.parameters?.retry_after||0); error.telegramErrorCode=Number(j?.error_code||r.status); throw error; }
-  return j.result;
+
+  let response;
+  try {
+    response = await fetch(
+      "https://api.telegram.org/bot" + env.TELEGRAM_BOT_TOKEN + "/sendDocument",
+      { method: "POST", body: form }
+    );
+  } catch (cause) {
+    const error = new Error("Koneksi dari Cloudflare Worker ke Telegram gagal: " + String(cause?.message || cause || "network error"));
+    error.name = "TelegramNetworkError";
+    error.telegramNetworkError = true;
+    error.causeMessage = String(cause?.message || cause || "network error").slice(0,500);
+    throw error;
+  }
+
+  const responseText = await response.text().catch(() => "");
+  let data = null;
+  try { data = responseText ? JSON.parse(responseText) : null; } catch {}
+
+  if (!response.ok || !data?.ok) {
+    const description = data?.description || (responseText ? responseText.slice(0,500) : "Telegram returned an empty response");
+    const error = new Error(description || "Telegram upload failed");
+    error.name = "TelegramApiError";
+    error.telegramErrorCode = Number(data?.error_code || response.status);
+    error.telegramHttpStatus = response.status;
+    error.retryAfter = Number(data?.parameters?.retry_after || 0);
+    error.telegramResponse = responseText.slice(0,1000);
+    throw error;
+  }
+
+  return data.result;
 }
 async function api(req, env) {
   const u = new URL(req.url), m = req.method;
@@ -210,7 +237,35 @@ async function api(req, env) {
       const saved=await env.DB.prepare(`INSERT INTO project_files(folder_id,original_filename,relative_path,telegram_file_id,telegram_file_unique_id,telegram_chat_id,telegram_message_id,message_thread_id,mime_type,file_size,caption,status,ai_status,uploaded_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,'stored','pending',CURRENT_TIMESTAMP)`)
         .bind(folderId,relativeName,relative,doc.file_id,doc.file_unique_id||null,String(msg.chat.id),msg.message_id,msg.message_thread_id||Number(env.TELEGRAM_TOPIC_ID),doc.mime_type||file.type||"application/octet-stream",doc.file_size||file.size,String(form.get("caption")||"").slice(0,500)).run();
       return reply({ok:true,id:saved.meta?.last_row_id||null,filename:cleanName(file.name),telegram_message_id:msg.message_id});
-    } catch(e) { console.error("upload",e); if(e.retryAfter>0)return reply({error:e.message||"Telegram rate limit",retry_after:e.retryAfter,telegram_error_code:e.telegramErrorCode||429},429); return reply({error:e.message||"Upload failed"},502); }
+    } catch(e) {
+      const diagnostic = {
+        event: "upload_failed",
+        error_name: String(e?.name || "Error"),
+        error_message: String(e?.message || "Upload failed").slice(0,1000),
+        telegram_error_code: Number(e?.telegramErrorCode || 0) || null,
+        telegram_http_status: Number(e?.telegramHttpStatus || 0) || null,
+        retry_after: Number(e?.retryAfter || 0) || null,
+        network_error: !!e?.telegramNetworkError,
+        cause_message: String(e?.causeMessage || "").slice(0,500) || null,
+        telegram_response: String(e?.telegramResponse || "").slice(0,1000) || null,
+        stack: String(e?.stack || "").slice(0,2000)
+      };
+      console.error("PERSONAL_STORAGE_UPLOAD_FAILED", diagnostic);
+      if(e.retryAfter>0) return reply({
+        error:e.message || "Telegram rate limit",
+        error_type:e.name || "TelegramApiError",
+        retry_after:e.retryAfter,
+        telegram_error_code:e.telegramErrorCode || 429,
+        telegram_http_status:e.telegramHttpStatus || 429
+      },429);
+      return reply({
+        error:e.message || "Upload failed",
+        error_type:e.name || "UploadError",
+        telegram_error_code:e.telegramErrorCode || null,
+        telegram_http_status:e.telegramHttpStatus || null,
+        network_error:!!e.telegramNetworkError
+      },502);
+    }
   }
   const deleteMatch=u.pathname.match(/^\/api\/files\/(\d+)\/delete$/);
   if(m==="POST"&&deleteMatch){
@@ -260,7 +315,17 @@ export default { async fetch(req,env) {
   const origin=req.headers.get("Origin")||"", allowed=allowedOrigin(env);
   if(req.method==="OPTIONS") return origin===allowed?new Response(null,{status:204,headers:cors(origin,env)}):new Response(null,{status:403});
   if(origin && origin!==allowed) return reply({error:"Origin not allowed"},403);
-  let response; try { response=await api(req,env); } catch(e) { console.error(e); response=reply({error:"Internal server error"},500); }
+  let response;
+  try {
+    response = await api(req,env);
+  } catch(e) {
+    console.error("PERSONAL_STORAGE_UNHANDLED_ERROR", {
+      error_name: String(e?.name || "Error"),
+      error_message: String(e?.message || "Internal server error").slice(0,1000),
+      stack: String(e?.stack || "").slice(0,2000)
+    });
+    response = reply({error:"Internal server error"},500);
+  }
   const h=new Headers(response.headers); for(const [k,v] of Object.entries(cors(origin,env)))h.set(k,v);
   return new Response(response.body,{status:response.status,headers:h});
 }};
