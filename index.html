@@ -211,14 +211,16 @@ tbody tr:hover{background:#1a2736}
    <div class="search-row explorer-file-toolbar">
     <div class="search"><span>⌕</span><input id="searchInput" type="search" placeholder="Search filename or folder..."></div>
     <button class="btn" id="clearSearch" type="button">Clear</button>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn" id="selectAllFiles" type="button">Select all</button><button class="btn primary hidden" id="downloadSelected" type="button">Download selected (0)</button></div>
     <div class="toolbar-spacer"></div>
     <button class="btn" id="explorerUploadFiles" type="button">＋ Upload files</button>
     <button class="btn" id="explorerUploadFolder" type="button">▣ Upload project</button>
     <button class="btn primary hidden" id="startUpload" type="button">Start upload</button>
    </div>
    <div class="file-list" id="selectedFiles"></div>
+   <div class="progress-panel hidden" id="downloadQueue"><div class="progress-meta"><strong id="downloadQueueLabel">Download queue ready</strong><span id="downloadQueuePercent">0%</span></div><div class="progress-track"><div class="progress-fill" id="downloadQueueFill"></div></div><div class="progress-meta"><span id="downloadQueueCounts">0 / 0 files</span><span id="downloadQueueBytes">0 B / 0 B</span></div></div>
    <div class="progress-panel hidden" id="uploadProgress"><div class="progress-meta"><strong id="progressLabel">Preparing upload…</strong><span id="progressPercent">0%</span></div><div class="progress-track"><div class="progress-fill" id="progressFill"></div></div><div class="progress-meta"><span id="progressCounts">0 / 0 files</span><span id="progressBytes">0 B / 0 B</span></div></div>
-   <div class="table-wrap"><table><thead><tr><th>File name</th><th>Folder</th><th>Size</th><th>Uploaded</th><th>Status</th><th>Action</th></tr></thead><tbody id="fileTable"><tr><td colspan="6"><div class="empty">Loading files…</div></td></tr></tbody></table></div>
+   <div class="table-wrap"><table><thead><tr><th style="width:36px"><input type="checkbox" id="selectVisibleFiles" title="Select all visible files"></th><th>File name</th><th>Folder</th><th>Size</th><th>Uploaded</th><th>Status</th><th>Action</th></tr></thead><tbody id="fileTable"><tr><td colspan="6"><div class="empty">Loading files…</div></td></tr></tbody></table></div>
   </section>
    <section id="reportsPanel" class="hidden">
     <div class="panel-head"><h2>Upload failure reports</h2><div style="display:flex;gap:8px;align-items:center"><span class="tag" id="reportCount">0 reports</span><button class="btn danger" id="clearReports" type="button">Delete all reports</button><button class="btn" id="refreshReports" type="button">Refresh</button></div></div>
@@ -335,6 +337,35 @@ async function previewFile(id,name){
 $("previewClose").addEventListener("click",closePreview);
 $("previewModal").addEventListener("click",e=>{if(e.target===$("previewModal"))closePreview();});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("previewModal").classList.contains("hidden"))closePreview();});
+const selectedDownloadIds=new Set();
+const DOWNLOAD_LIMIT=20*1024*1024;
+function updateDownloadSelection(){
+ const n=selectedDownloadIds.size,btn=$("downloadSelected");
+ btn.textContent="Download selected ("+n+")";btn.classList.toggle("hidden",n===0);
+ const visible=[...document.querySelectorAll(".file-select")];
+ $("selectVisibleFiles").checked=visible.length>0&&visible.every(x=>x.checked);
+ $("selectVisibleFiles").indeterminate=visible.some(x=>x.checked)&&!$("selectVisibleFiles").checked;
+}
+async function downloadSelectedQueue(){
+ const chosen=[...selectedDownloadIds];if(!chosen.length)return;
+ const rows=chosen.map(id=>({id,row:document.querySelector('.file-entry[data-id="'+CSS.escape(id)+'"]')})).map(x=>({id:x.id,data:window.currentFileRows?.find(f=>String(f.id)===x.id)})).filter(x=>x.data);
+ const eligible=rows.filter(x=>Number(x.data.file_size)<=DOWNLOAD_LIMIT),oversized=rows.length-eligible.length;
+ if(!eligible.length){toast("Tidak ada file terpilih yang memenuhi batas download 20 MiB per file.",true);return;}
+ if(!confirm("Download "+eligible.length+" file secara antre (satu per satu)?"+(oversized?"\n"+oversized+" file di atas 20 MiB akan dilewati.":"")))return;
+ const panel=$("downloadQueue"),fill=$("downloadQueueFill"),label=$("downloadQueueLabel"),pct=$("downloadQueuePercent"),counts=$("downloadQueueCounts"),bytes=$("downloadQueueBytes");
+ panel.classList.remove("hidden");let ok=0,fail=0,done=0;const total=eligible.length,totalBytes=eligible.reduce((a,x)=>a+Number(x.data.file_size||0),0);let doneBytes=0;
+ $("downloadSelected").disabled=true;$("selectAllFiles").disabled=true;
+ for(const item of eligible){
+  label.textContent="Downloading: "+item.data.original_filename;
+  try{await downloadFile(item.id,item.data.original_filename,null,true);ok++;}
+  catch(e){fail++;toast(item.data.original_filename+": "+e.message,true);}
+  done++;doneBytes+=Number(item.data.file_size||0);
+  fill.style.width=Math.round(done/total*100)+"%";pct.textContent=Math.round(done/total*100)+"%";counts.textContent=done+" / "+total+" files · "+ok+" OK · "+fail+" failed"+(oversized?" · "+oversized+" skipped":"");bytes.textContent=fmtBytes(doneBytes)+" / "+fmtBytes(totalBytes);
+  await new Promise(resolve=>setTimeout(resolve,500));
+ }
+ label.textContent="Download queue complete";selectedDownloadIds.clear();updateDownloadSelection();$("downloadSelected").disabled=false;$("selectAllFiles").disabled=false;
+ toast("Download antre selesai: "+ok+" berhasil, "+fail+" gagal, "+oversized+" dilewati.",fail>0||oversized>0);
+}
 async function loadFiles(){
  const q=$("searchInput").value.trim(),params=new URLSearchParams();if(q)params.set("q",q);if(activeFolder)params.set("folder",activeFolder);
  const r=await api("/api/files?"+params.toString()),rows=r.files||[];
@@ -342,12 +373,18 @@ async function loadFiles(){
  const childFolders=allFolders.filter(f=>{const parts=String(f.folder_path||"").split("/");return parts.length===folderDepth+1&&parts.slice(0,-1).join("/")===activeFolder&&(!q||f.folder_name.toLowerCase().includes(q.toLowerCase()));});
  $("fileCountTag").textContent=(childFolders.length+rows.length)+" items";
  const body=$("fileTable");let html="";
- childFolders.forEach(f=>{html+='<tr class="folder-entry" data-folder-path="'+esc(f.folder_path)+'"><td><span class="folder-entry-icon">📁</span>'+esc(f.folder_name)+'</td><td>'+esc(f.folder_path)+'</td><td>—</td><td>—</td><td><span class="tag">Folder</span></td><td>Open ›</td></tr>';});
- rows.forEach(f=>{html+='<tr class="file-entry" data-id="'+Number(f.id)+'" data-name="'+esc(f.original_filename)+'" title="Double-click to preview PDF or image"><td><strong>'+esc(f.original_filename)+'</strong><br><span style="color:#7186a4;font-size:10px">'+esc(f.relative_path)+'</span></td><td>'+esc(f.folder_path||"Root")+'</td><td>'+fmtBytes(f.file_size)+'</td><td>'+esc(f.uploaded_at||"—")+'</td><td><span class="tag">'+esc(f.status||"stored")+'</span></td><td style="white-space:nowrap"><button class="btn download-btn" data-id="'+Number(f.id)+'">Download</button> <button class="btn danger delete-btn" data-id="'+Number(f.id)+'">Delete</button></td></tr>';});
- body.innerHTML=html||'<tr><td colspan="6"><div class="empty"><div style="font-size:25px">🗂️</div><strong>This folder is empty</strong><br><span>Create a subfolder or upload files here.</span></div></td></tr>';
+ window.currentFileRows=rows;selectedDownloadIds.clear();
+ childFolders.forEach(f=>{html+='<tr class="folder-entry" data-folder-path="'+esc(f.folder_path)+'"><td></td><td><span class="folder-entry-icon">📁</span>'+esc(f.folder_name)+'</td><td>'+esc(f.folder_path)+'</td><td>—</td><td>—</td><td><span class="tag">Folder</span></td><td>Open ›</td></tr>';});
+ rows.forEach(f=>{const id=Number(f.id),size=Number(f.file_size||0),over=size>DOWNLOAD_LIMIT;html+='<tr class="file-entry" data-id="'+id+'" data-name="'+esc(f.original_filename)+'" title="Double-click to preview PDF or image"><td><input class="file-select" type="checkbox" data-id="'+id+'" '+(over?'disabled title="File exceeds 20 MiB download limit"':'')+'></td><td><strong>'+esc(f.original_filename)+'</strong><br><span style="color:#7186a4;font-size:10px">'+esc(f.relative_path)+'</span></td><td>'+esc(f.folder_path||"Root")+'</td><td>'+fmtBytes(f.file_size)+(over?' <span class="tag" title="Exceeds 20 MiB">Over limit</span>':'')+'</td><td>'+esc(f.uploaded_at||"—")+'</td><td><span class="tag">'+esc(f.status||"stored")+'</span></td><td style="white-space:nowrap"><button class="btn download-btn" data-id="'+id+'" '+(over?'disabled title="File exceeds 20 MiB download limit"':'')+'>Download</button> <button class="btn danger delete-btn" data-id="'+id+'">Delete</button></td></tr>';});
+ body.innerHTML=html||'<tr><td colspan="7"><div class="empty"><div style="font-size:25px">🗂️</div><strong>This folder is empty</strong><br><span>Create a subfolder or upload files here.</span></div></td></tr>';
+ updateDownloadSelection();
  body.querySelectorAll(".folder-entry").forEach(row=>row.addEventListener("click",()=>openFolder(row.dataset.folderPath)));
  body.querySelectorAll(".file-entry").forEach(row=>row.addEventListener("dblclick",()=>previewFile(row.dataset.id,row.dataset.name)));
+ body.querySelectorAll(".file-select").forEach(box=>box.addEventListener("change",()=>{if(box.checked)selectedDownloadIds.add(box.dataset.id);else selectedDownloadIds.delete(box.dataset.id);updateDownloadSelection();}));
  body.querySelectorAll(".download-btn").forEach(b=>b.addEventListener("click",()=>{const row=rows.find(f=>String(f.id)===b.dataset.id);downloadFile(b.dataset.id,row?.original_filename||"download",b);}));
+ $("selectVisibleFiles").onchange=()=>{body.querySelectorAll(".file-select:not(:disabled)").forEach(box=>{box.checked=$("selectVisibleFiles").checked;if(box.checked)selectedDownloadIds.add(box.dataset.id);else selectedDownloadIds.delete(box.dataset.id);});updateDownloadSelection();};
+ $("selectAllFiles").onclick=()=>{const boxes=[...body.querySelectorAll(".file-select:not(:disabled)")],all=boxes.length&&boxes.every(x=>x.checked);boxes.forEach(box=>{box.checked=!all;if(box.checked)selectedDownloadIds.add(box.dataset.id);else selectedDownloadIds.delete(box.dataset.id);});updateDownloadSelection();};
+ $("downloadSelected").onclick=downloadSelectedQueue;
  body.querySelectorAll(".delete-btn").forEach(b=>b.addEventListener("click",()=>deleteFile(b.dataset.id,b)));
  $("fileHeading").textContent=activeFolder||"PERSONAL STORAGE";
 }
@@ -363,7 +400,7 @@ async function deleteFile(id,button){
  }catch(e){toast(e.message,true);}
  finally{button.disabled=false;button.textContent="Delete";}
 }
-async function downloadFile(id,filename,button){button.disabled=true;button.textContent="Preparing…";try{const res=await fetch(API_BASE+"/api/files/"+encodeURIComponent(id)+"/download",{headers:{Authorization:"Bearer "+token}});if(!res.ok){const d=await res.json().catch(()=>({}));throw new Error(d.error||"Download failed");}const blob=await res.blob();const a=document.createElement("a");const objectUrl=URL.createObjectURL(blob);a.href=objectUrl;a.download=filename||"download";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(objectUrl),1000);}catch(e){toast(e.message,true);}finally{button.disabled=false;button.textContent="Download";}}
+async function downloadFile(id,filename,button,silent=false){if(button){button.disabled=true;button.textContent="Preparing…";}try{const res=await fetch(API_BASE+"/api/files/"+encodeURIComponent(id)+"/download",{headers:{Authorization:"Bearer "+token}});if(!res.ok){const d=await res.json().catch(()=>({}));throw new Error(d.error||"Download failed");}const blob=await res.blob();const objectUrl=URL.createObjectURL(blob);const a=document.createElement("a");a.href=objectUrl;a.download=filename||"download";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(objectUrl),1500);return true;}catch(e){if(!silent)toast(e.message,true);throw e;}finally{if(button){button.disabled=false;button.textContent="Download";}}}
 function renderSelected(){const box=$("selectedFiles");box.innerHTML="";selectedFiles.forEach((f,i)=>{const row=document.createElement("div");row.className="picked";row.innerHTML="<span>"+esc(f.vaultRelativePath||f.webkitRelativePath||f.name)+"</span><span>"+fmtBytes(f.size)+"</span>";box.append(row);});if(selectedFiles.length){const n=document.createElement("div");n.className="sub";n.style.fontSize="11px";n.textContent=selectedFiles.length+" file dipilih";box.append(n);$("startUpload").classList.remove("hidden");}else $("startUpload").classList.add("hidden");}
 function addFiles(files){selectedFiles=Array.from(files||[]);selectedFiles.forEach(f=>{if(!f.vaultRelativePath)Object.defineProperty(f,"vaultRelativePath",{value:f.webkitRelativePath||f.name,configurable:true});});renderSelected();const p=$("uploadProgress");p.classList.add("hidden");$("progressFill").style.width="0%";$("progressLabel").textContent="Ready to upload";$("progressPercent").textContent="0%";if(selectedFiles.length){$("selectedFiles").scrollIntoView({behavior:"smooth",block:"nearest"});}}
 async function readDirectoryRecursively(dirHandle,prefix=""){const collected=[];for await(const [name,handle] of dirHandle.entries()){if(handle.kind==="file"){const file=await handle.getFile();Object.defineProperty(file,"vaultRelativePath",{value:prefix+name,configurable:true});collected.push(file);}else if(handle.kind==="directory"){const nested=await readDirectoryRecursively(handle,prefix+name+"/");collected.push(...nested);}}return collected;}
