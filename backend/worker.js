@@ -5,7 +5,7 @@
  * Variables: ALLOWED_ORIGIN, TELEGRAM_CHAT_ID, TELEGRAM_TOPIC_ID
  * Secrets: VAULT_PASSWORD, SESSION_SECRET, TELEGRAM_BOT_TOKEN
  */
-const VERSION = "1.9.1";
+const VERSION = "1.9.2";
 const MAX_FILE = 20 * 1024 * 1024;
 const SESSION_TTL = 30 * 24 * 60 * 60;
 
@@ -55,6 +55,52 @@ async function ensureFolder(db, path) {
   }
   return parent;
 }
+
+async function telegramImportWebhook(req, env) {
+  const expected = String(env.TELEGRAM_IMPORT_WEBHOOK_SECRET || "");
+  const supplied = String(req.headers.get("X-Telegram-Bot-Api-Secret-Token") || "");
+  if (!expected || supplied !== expected) return reply({error:"Webhook unauthorized"},401);
+  if (!env.TELEGRAM_IMPORT_CHAT_ID) return reply({error:"TELEGRAM_IMPORT_CHAT_ID belum dikonfigurasi"},503);
+
+  const update = await req.json().catch(() => null);
+  if (!update || !Number.isInteger(Number(update.update_id))) return reply({ok:true,ignored:true});
+  const message = update.message || update.channel_post;
+  const doc = message?.document;
+  if (!message || !doc) return reply({ok:true,ignored:true});
+
+  const chatId = String(message.chat?.id || "");
+  if (chatId !== String(env.TELEGRAM_IMPORT_CHAT_ID)) {
+    console.warn("Telegram import update ignored: unexpected chat", {chat_id:chatId});
+    return reply({ok:true,ignored:true});
+  }
+
+  const topicId = Number(message.message_thread_id || 0) || null;
+  const messageId = Number(message.message_id || 0);
+  if (!messageId || !doc.file_id) return reply({ok:true,ignored:true});
+
+  try {
+    await env.DB.prepare(`INSERT OR IGNORE INTO project_telegram_inbox
+      (update_id,telegram_chat_id,message_thread_id,telegram_message_id,telegram_file_id,telegram_file_unique_id,original_filename,mime_type,file_size,caption,telegram_date,status)
+      VALUES(?,?,?,?,?,?,?,?,?,?,?,'pending')`)
+      .bind(
+        Number(update.update_id), chatId, topicId, messageId,
+        String(doc.file_id), doc.file_unique_id || null,
+        cleanName(doc.file_name || ("telegram-document-" + messageId)),
+        doc.mime_type || "application/octet-stream",
+        Number(doc.file_size || 0), String(message.caption || "").slice(0,1000),
+        Number(message.date || 0)
+      ).run();
+    return reply({ok:true,received:true});
+  } catch (e) {
+    console.error("TELEGRAM_IMPORT_WEBHOOK_FAILED", {
+      message:String(e?.message || e).slice(0,1000),
+      update_id:update.update_id,
+      message_id:messageId
+    });
+    return reply({error:"Could not save Telegram document update"},500);
+  }
+}
+
 async function telegramUpload(env, file, folder) {
   const form = new FormData();
   form.append("chat_id", env.TELEGRAM_CHAT_ID);
@@ -62,6 +108,7 @@ async function telegramUpload(env, file, folder) {
   form.append("document", file, cleanName(file.name));
   form.append("caption", ("PERSONAL STORAGE\nFolder: " + (folder || "/")).slice(0,900));
 
+  if (req.method==="POST" && new URL(req.url).pathname==="/api/telegram-import/webhook") return await telegramImportWebhook(req,env);
   let response;
   try {
     response = await fetch(
@@ -108,6 +155,43 @@ async function api(req, env) {
     return reply({ok:true,token:await issueToken(env),expires_in:SESSION_TTL});
   }
   if (!(await authenticated(req,env))) return reply({error:"Unauthorized"},401);
+
+  if (m==="GET" && u.pathname==="/api/telegram-import/inbox") {
+    const status=(u.searchParams.get("status")||"pending").slice(0,20);
+    const r=await env.DB.prepare(`SELECT id,telegram_chat_id,message_thread_id,telegram_message_id,original_filename,mime_type,file_size,caption,telegram_date,status,imported_file_id,received_at
+      FROM project_telegram_inbox WHERE status=? ORDER BY received_at DESC,id DESC LIMIT 300`).bind(status).all();
+    return reply({items:r.results||[]});
+  }
+  if (m==="POST" && u.pathname==="/api/telegram-import/import") {
+    const body=await req.json().catch(()=>null);
+    const inboxId=Number(body?.inbox_id);
+    if(!Number.isSafeInteger(inboxId)||inboxId<1)return reply({error:"inbox_id is required"},400);
+    let folder;
+    try { folder=cleanPath(body?.folder_path||""); } catch(e) { return reply({error:e.message},400); }
+    const item=await env.DB.prepare("SELECT * FROM project_telegram_inbox WHERE id=?").bind(inboxId).first();
+    if(!item)return reply({error:"Telegram inbox item not found"},404);
+    if(item.status==="imported"&&item.imported_file_id)return reply({ok:true,already_imported:true,file_id:item.imported_file_id});
+    const folderId=await ensureFolder(env.DB,folder);
+    const duplicate=await env.DB.prepare("SELECT id FROM project_files WHERE telegram_chat_id=? AND telegram_message_id=? LIMIT 1")
+      .bind(item.telegram_chat_id,item.telegram_message_id).first();
+    if(duplicate){
+      await env.DB.prepare("UPDATE project_telegram_inbox SET status='imported',imported_file_id=? WHERE id=?").bind(duplicate.id,inboxId).run();
+      return reply({ok:true,already_imported:true,file_id:duplicate.id});
+    }
+    const relative=cleanPath(body?.relative_path||item.original_filename);
+    const parts=relative.split("/");
+    const filename=cleanName(parts.pop()||item.original_filename);
+    const targetFolder=cleanPath([folder,...parts].filter(Boolean).join("/"));
+    const targetFolderId=targetFolder===folder?folderId:await ensureFolder(env.DB,targetFolder);
+    const saved=await env.DB.prepare(`INSERT INTO project_files
+      (folder_id,original_filename,relative_path,telegram_file_id,telegram_file_unique_id,telegram_chat_id,telegram_message_id,message_thread_id,mime_type,file_size,caption,status,ai_status,uploaded_at)
+      VALUES(?,?,?,?,?,?,?,?,?,?,?,'stored','pending',CURRENT_TIMESTAMP)`)
+      .bind(targetFolderId,filename,relative,item.telegram_file_id,item.telegram_file_unique_id,item.telegram_chat_id,item.telegram_message_id,item.message_thread_id,item.mime_type,item.file_size,item.caption||"Imported from Telegram").run();
+    const fileId=saved.meta?.last_row_id;
+    await env.DB.prepare("UPDATE project_telegram_inbox SET status='imported',imported_file_id=? WHERE id=?").bind(fileId,inboxId).run();
+    return reply({ok:true,id:fileId,filename});
+  }
+
 
   if (m==="DELETE" && u.pathname==="/api/reports") {
     const body=await req.json().catch(()=>null);
