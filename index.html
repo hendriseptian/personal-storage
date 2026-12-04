@@ -332,25 +332,21 @@ async function loadStats(){const s=await api("/api/stats");$("totalFiles").textC
 async function loadFolders(){
  const r=await api("/api/folders");allFolders=r.folders||[];
  const grid=$("folderGrid");grid.innerHTML="";
- const root=allFolders.find(f=>f.folder_path==="PROJECT STORAGE")||null;
- const rootPath=root?root.folder_path:"";
- if(root&&(!activeFolder||activeFolder==="")){activeFolder=rootPath;expandedFolders.add(rootPath);}
+ const roots=["PROJECT STORAGE","PERSONAL STORAGE","IPAD STORAGE","IPHONE STORAGE"],rootSet=new Set(roots);
+ const rootPath=roots.find(x=>allFolders.some(f=>f.folder_path===x))||"PROJECT STORAGE";
+ if(!activeFolder||!allFolders.some(f=>f.folder_path===activeFolder)){activeFolder=rootPath;expandedFolders.add(rootPath);}
  const childrenOf=parent=>allFolders.filter(f=>{const p=String(f.folder_path||"").split("/");return p.length===(parent?parent.split("/").length+1:1)&&p.slice(0,-1).join("/")===parent;});
- const heading=document.createElement("div");heading.className="year-tree-heading";heading.textContent="Years & projects";grid.append(heading);
- const renderBranch=(parent,depth=0)=>{
-  childrenOf(parent).forEach(f=>{
-   const path=f.folder_path,children=childrenOf(path),hasChildren=children.length>0;
-   const isYear=/^(19|20)\d{2}$/.test(f.folder_name);
-   const row=document.createElement("div");row.className="tree-node "+(isYear?"year-node":"project-node")+(activeFolder===path?" active":"");row.style.paddingLeft=(5+depth*15)+"px";
-   const toggle=document.createElement("button");toggle.className="tree-toggle"+(hasChildren?"":" spacer");toggle.type="button";toggle.textContent=hasChildren?(expandedFolders.has(path)?"▾":"▸"):"·";toggle.title=hasChildren?"Expand/collapse":"No subfolders";
-   toggle.addEventListener("click",e=>{e.stopPropagation();if(!hasChildren)return;if(expandedFolders.has(path))expandedFolders.delete(path);else expandedFolders.add(path);loadFolders();});
-   const label=document.createElement("button");label.className="tree-label";label.type="button";label.innerHTML='<span>'+(isYear?"🗓️":depth===0?"📁":"📂")+'</span><span>'+esc(f.folder_name)+'</span>';label.title=path;label.addEventListener("click",()=>openFolder(path));
-   const count=document.createElement("span");count.className="tree-count";count.textContent=String(f.file_count||0);
-   const del=document.createElement("button");del.className="tree-delete";del.type="button";del.textContent="×";del.title="Delete folder and all contents";del.addEventListener("click",e=>{e.stopPropagation();deleteFolder(path);});
-   row.append(toggle,label,count,del);grid.append(row);
-   if(hasChildren&&expandedFolders.has(path))renderBranch(path,depth+1);
-  });
- };
+ const heading=document.createElement("div");heading.className="year-tree-heading";heading.textContent="STORAGE SPACES";grid.append(heading);
+ const renderBranch=(parent,depth=0)=>{childrenOf(parent).forEach(f=>{
+  const path=f.folder_path,children=childrenOf(path),hasChildren=children.length>0,isRoot=rootSet.has(path),isYear=/^(19|20)\d{2}$/.test(f.folder_name);
+  const row=document.createElement("div");row.className="tree-node "+(isYear?"year-node":"project-node")+(activeFolder===path?" active":"");row.style.paddingLeft=(5+depth*15)+"px";
+  const toggle=document.createElement("button");toggle.className="tree-toggle"+(hasChildren?"":" spacer");toggle.type="button";toggle.textContent=hasChildren?(expandedFolders.has(path)?"▾":"▸"):"·";toggle.title=hasChildren?"Expand/collapse":"No subfolders";toggle.addEventListener("click",e=>{e.stopPropagation();if(!hasChildren)return;if(expandedFolders.has(path))expandedFolders.delete(path);else expandedFolders.add(path);loadFolders();});
+  const icons={"PROJECT STORAGE":"📁","PERSONAL STORAGE":"🔐","IPAD STORAGE":"📱","IPHONE STORAGE":"📲"};
+  const label=document.createElement("button");label.className="tree-label";label.type="button";label.innerHTML='<span>'+(isRoot?icons[path]:(isYear?"🗓️":depth===0?"📁":"📂"))+'</span><span>'+esc(f.folder_name)+'</span>';label.title=path;label.addEventListener("click",()=>openFolder(path));
+  const count=document.createElement("span");count.className="tree-count";count.textContent=String(f.file_count||0);
+  const del=document.createElement("button");del.className="tree-delete";del.type="button";del.textContent="×";del.title=isRoot?"Storage utama tidak dapat dihapus":"Delete folder and all contents";if(isRoot)del.style.visibility="hidden";else del.addEventListener("click",e=>{e.stopPropagation();deleteFolder(path);});
+  row.append(toggle,label,count,del);grid.append(row);if(hasChildren&&expandedFolders.has(path))renderBranch(path,depth+1);
+ });};
  renderBranch("");
  if(!allFolders.length)grid.innerHTML='<div class="empty">No folders yet. Create a year folder or upload a project.</div>';
  const sel=$("targetFolder"),current=sel.value;
@@ -487,11 +483,9 @@ $("folderInput").addEventListener("change",e=>{const files=Array.from(e.target.f
 $("targetFolder").addEventListener("change",e=>activeFolder=e.target.value);
 const drop=$("dropzone");drop.addEventListener("dragover",e=>{e.preventDefault();drop.style.borderColor="var(--accent)"});drop.addEventListener("dragleave",()=>drop.style.borderColor="#45618a");drop.addEventListener("drop",e=>{e.preventDefault();drop.style.borderColor="#45618a";addFiles(e.dataTransfer.files);});
 function populateTelegramFolderSelect(){
- const sel=$("telegramImportFolder"),previous=sel.value;
- const folders=allFolders.filter(f=>String(f.folder_path||"")==="PROJECT STORAGE"||String(f.folder_path||"").startsWith("PROJECT STORAGE/"));
- const defaultPath=activeFolder&&String(activeFolder).startsWith("PROJECT STORAGE")?activeFolder:"PROJECT STORAGE";
+ const sel=$("telegramImportFolder"),previous=sel.value,folders=allFolders;
+ const defaultPath=activeFolder&&folders.some(f=>f.folder_path===activeFolder)?activeFolder:"PROJECT STORAGE";
  sel.innerHTML=folders.map(f=>'<option value="'+esc(f.folder_path)+'">'+esc(f.folder_path)+'</option>').join("");
- if(!folders.some(f=>f.folder_path==="PROJECT STORAGE"))sel.insertAdjacentHTML("afterbegin",'<option value="PROJECT STORAGE">PROJECT STORAGE</option>');
  sel.value=folders.some(f=>f.folder_path===previous)?previous:(folders.some(f=>f.folder_path===defaultPath)?defaultPath:"PROJECT STORAGE");
 }
 async function loadTelegramInbox(){
@@ -516,21 +510,13 @@ async function loadTelegramInbox(){
 }
 $("refreshTelegramInbox").addEventListener("click",()=>loadTelegramInbox().catch(e=>toast(e.message,true)));
 $("importTelegramSelected").addEventListener("click",async()=>{
- const ids=[...$("telegramInboxTable").querySelectorAll(".telegram-inbox-check:checked")].map(x=>Number(x.dataset.id));
- if(!ids.length)return;
- const folderPath=$("telegramImportFolder").value||"PROJECT STORAGE";
+ const ids=[...$("telegramInboxTable").querySelectorAll(".telegram-inbox-check:checked")].map(x=>Number(x.dataset.id));if(!ids.length)return;
+ const chosen=$("telegramImportFolder").value||"PROJECT STORAGE",topicRoots={"93":"PROJECT STORAGE","2615":"PERSONAL STORAGE","2616":"IPAD STORAGE","2617":"IPHONE STORAGE"};
+ const rows=[...$("telegramInboxTable").querySelectorAll("tr")],topics=new Map(rows.map(row=>{const check=row.querySelector(".telegram-inbox-check");return check?[Number(check.dataset.id),String(row.children[2]?.textContent||"")]:null;}).filter(Boolean));
  const button=$("importTelegramSelected");button.disabled=true;let ok=0,failed=0;
- for(let i=0;i<ids.length;i++){
-  button.textContent="Importing "+(i+1)+"/"+ids.length+"…";
-  try{await api("/api/telegram-import/import",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({inbox_id:ids[i],folder_path:folderPath})});ok++;}
-  catch(e){failed++;toast("Import gagal untuk item #"+ids[i]+": "+e.message,true);}
- }
- await loadFolders();activeFolder=folderPath;await loadFiles();await loadStats();await loadTelegramInbox();
- toast("Telegram Import selesai: "+ok+" berhasil, "+failed+" gagal.",failed>0);
- button.disabled=false;
+ for(let i=0;i<ids.length;i++){button.textContent="Importing "+(i+1)+"/"+ids.length+"…";try{const root=topicRoots[topics.get(ids[i])]||"PROJECT STORAGE";const dest=chosen===root||chosen.startsWith(root+"/")?chosen:root;await api("/api/telegram-import/import",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({inbox_id:ids[i],folder_path:dest})});ok++;}catch(e){failed++;toast("Import gagal untuk item #"+ids[i]+": "+e.message,true);}}
+ await loadFolders();await loadStats();await loadTelegramInbox();toast("Telegram Import selesai: "+ok+" berhasil, "+failed+" gagal.",failed>0);button.disabled=false;
 });
-async function loadReports(){
- const r=await api("/api/reports"),rows=r.reports||[];
  $("reportCount").textContent=rows.length+" reports";
  const body=$("reportTable");
  body.innerHTML=rows.map(x=>'<tr><td>'+esc(x.created_at||"—")+'</td><td><strong>'+esc(x.relative_path)+'</strong></td><td class="report-error">'+esc(x.error_message)+'</td><td><span class="report-status">Failed</span></td></tr>').join("")||'<tr><td colspan="4"><div class="empty">Belum ada kegagalan upload. Semua file yang gagal akan tercatat di sini.</div></td></tr>';
