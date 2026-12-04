@@ -517,6 +517,8 @@ $("importTelegramSelected").addEventListener("click",async()=>{
  for(let i=0;i<ids.length;i++){button.textContent="Importing "+(i+1)+"/"+ids.length+"…";try{const root=topicRoots[topics.get(ids[i])]||"PROJECT STORAGE";const dest=chosen===root||chosen.startsWith(root+"/")?chosen:root;await api("/api/telegram-import/import",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({inbox_id:ids[i],folder_path:dest})});ok++;}catch(e){failed++;toast("Import gagal untuk item #"+ids[i]+": "+e.message,true);}}
  await loadFolders();await loadStats();await loadTelegramInbox();toast("Telegram Import selesai: "+ok+" berhasil, "+failed+" gagal.",failed>0);button.disabled=false;
 });
+async function loadReports(){
+ const result=await api("/api/reports");const rows=result.reports||[];
  $("reportCount").textContent=rows.length+" reports";
  const body=$("reportTable");
  body.innerHTML=rows.map(x=>'<tr><td>'+esc(x.created_at||"—")+'</td><td><strong>'+esc(x.relative_path)+'</strong></td><td class="report-error">'+esc(x.error_message)+'</td><td><span class="report-status">Failed</span></td></tr>').join("")||'<tr><td colspan="4"><div class="empty">Belum ada kegagalan upload. Semua file yang gagal akan tercatat di sini.</div></td></tr>';
