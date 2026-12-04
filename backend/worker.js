@@ -5,7 +5,7 @@
  * Variables: ALLOWED_ORIGIN, TELEGRAM_CHAT_ID, TELEGRAM_TOPIC_ID
  * Secrets: VAULT_PASSWORD, SESSION_SECRET, TELEGRAM_BOT_TOKEN
  */
-const VERSION = "1.9.2";
+const VERSION = "1.10.0";
 const MAX_FILE = 20 * 1024 * 1024;
 const SESSION_TTL = 30 * 24 * 60 * 60;
 
@@ -183,8 +183,8 @@ async function api(req, env) {
     const targetFolder=cleanPath([folder,...parts].filter(Boolean).join("/"));
     const targetFolderId=targetFolder===folder?folderId:await ensureFolder(env.DB,targetFolder);
     const saved=await env.DB.prepare(`INSERT INTO project_files
-      (folder_id,original_filename,relative_path,telegram_file_id,telegram_file_unique_id,telegram_chat_id,telegram_message_id,message_thread_id,mime_type,file_size,caption,status,ai_status,uploaded_at)
-      VALUES(?,?,?,?,?,?,?,?,?,?,?,'stored','pending',CURRENT_TIMESTAMP)`)
+      (folder_id,original_filename,relative_path,telegram_file_id,telegram_file_unique_id,telegram_chat_id,telegram_message_id,message_thread_id,mime_type,file_size,caption,telegram_bot_source,status,ai_status,uploaded_at)
+      VALUES(?,?,?,?,?,?,?,?,?,?,?,'import','stored','pending',CURRENT_TIMESTAMP)`)
       .bind(targetFolderId,filename,relative,item.telegram_file_id,item.telegram_file_unique_id,item.telegram_chat_id,item.telegram_message_id,item.message_thread_id,item.mime_type,item.file_size,item.caption||"Imported from Telegram").run();
     const fileId=saved.meta?.last_row_id;
     await env.DB.prepare("UPDATE project_telegram_inbox SET status='imported',imported_file_id=? WHERE id=?").bind(fileId,inboxId).run();
@@ -250,12 +250,14 @@ async function api(req, env) {
     const folderIds=folderRows.map(x=>x.id);
     if(!folderIds.length)return reply({error:"Folder tidak ditemukan."},404);
     const placeholders=folderIds.map(()=>"?").join(",");
-    const filesResult=await env.DB.prepare("SELECT id,telegram_chat_id,telegram_message_id,original_filename,folder_id FROM project_files WHERE folder_id IN ("+placeholders+") ORDER BY id").bind(...folderIds).all();
+    const filesResult=await env.DB.prepare("SELECT id,telegram_chat_id,telegram_message_id,telegram_bot_source,original_filename,folder_id FROM project_files WHERE folder_id IN ("+placeholders+") ORDER BY id").bind(...folderIds).all();
     const fileRows=filesResult.results||[];
     let deletedFiles=0; const failed=[];
     for(const row of fileRows){
       try{
-        const tgResponse=await fetch("https://api.telegram.org/bot"+env.TELEGRAM_BOT_TOKEN+"/deleteMessage",{
+        const deleteToken=row.telegram_bot_source==="import"?env.TELEGRAM_IMPORT_BOT_TOKEN:env.TELEGRAM_BOT_TOKEN;
+        if(!deleteToken)throw new Error("Token bot Telegram untuk sumber file belum dikonfigurasi.");
+        const tgResponse=await fetch("https://api.telegram.org/bot"+deleteToken+"/deleteMessage",{
           method:"POST",headers:{"Content-Type":"application/json"},
           body:JSON.stringify({chat_id:row.telegram_chat_id,message_id:row.telegram_message_id})
         });
@@ -288,11 +290,18 @@ async function api(req, env) {
   }
   if (m==="GET" && u.pathname==="/api/files") {
     const q=(u.searchParams.get("q")||"").slice(0,150), folder=(u.searchParams.get("folder")||"").slice(0,500);
-    let sql="SELECT p.id,p.original_filename,p.relative_path,p.mime_type,p.file_size,p.caption,p.status,p.ai_status,p.uploaded_at,f.folder_path FROM project_files p LEFT JOIN project_folders f ON f.id=p.folder_id WHERE 1=1";
+    let sql="SELECT p.id,p.original_filename,p.relative_path,p.mime_type,p.file_size,p.caption,p.status,p.ai_status,p.uploaded_at,p.telegram_bot_source,p.telegram_chat_id,p.telegram_message_id,f.folder_path FROM project_files p LEFT JOIN project_folders f ON f.id=p.folder_id WHERE 1=1";
     const args=[]; if(q){sql+=" AND (p.original_filename LIKE ? OR p.relative_path LIKE ? OR p.caption LIKE ?)";args.push("%"+q+"%","%"+q+"%","%"+q+"%");}
     if(folder){sql+=" AND f.folder_path=?";args.push(folder);}
     sql+=" ORDER BY p.uploaded_at DESC LIMIT 200";
-    const r=await env.DB.prepare(sql).bind(...args).all(); return reply({files:r.results||[]});
+    const r=await env.DB.prepare(sql).bind(...args).all();
+    const files=(r.results||[]).map(row=>{
+      const chat=String(row.telegram_chat_id||"");
+      const internalChat=chat.startsWith("-100")?chat.slice(4):"";
+      const message=Number(row.telegram_message_id||0);
+      return {...row,telegram_open_url:internalChat&&message?"https://t.me/c/"+internalChat+"/"+message:null};
+    });
+    return reply({files});
   }
   if (m==="POST" && u.pathname==="/api/upload") {
     if (!env.TELEGRAM_BOT_TOKEN||!env.TELEGRAM_CHAT_ID||!env.TELEGRAM_TOPIC_ID) return reply({error:"Telegram config incomplete"},503);
@@ -353,9 +362,11 @@ async function api(req, env) {
   const deleteMatch=u.pathname.match(/^\/api\/files\/(\d+)\/delete$/);
   if(m==="POST"&&deleteMatch){
     const id=Number(deleteMatch[1]);
-    const row=await env.DB.prepare("SELECT id,telegram_chat_id,telegram_message_id,original_filename FROM project_files WHERE id=?").bind(id).first();
+    const row=await env.DB.prepare("SELECT id,telegram_chat_id,telegram_message_id,telegram_bot_source,original_filename FROM project_files WHERE id=?").bind(id).first();
     if(!row)return reply({error:"File tidak ditemukan di database."},404);
-    const tgResponse=await fetch("https://api.telegram.org/bot"+env.TELEGRAM_BOT_TOKEN+"/deleteMessage",{
+    const deleteToken=row.telegram_bot_source==="import"?env.TELEGRAM_IMPORT_BOT_TOKEN:env.TELEGRAM_BOT_TOKEN;
+    if(!deleteToken)return reply({error:"Token bot Telegram untuk sumber file belum dikonfigurasi."},503);
+    const tgResponse=await fetch("https://api.telegram.org/bot"+deleteToken+"/deleteMessage",{
       method:"POST",headers:{"Content-Type":"application/json"},
       body:JSON.stringify({chat_id:row.telegram_chat_id,message_id:row.telegram_message_id})
     });
@@ -375,9 +386,11 @@ async function api(req, env) {
     const ext=(row.original_filename.split(".").pop()||"").toLowerCase();
     const allowedTypes={pdf:"application/pdf",jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",gif:"image/gif",webp:"image/webp",bmp:"image/bmp"};
     const contentType=allowedTypes[ext];if(!contentType)return reply({error:"Preview hanya tersedia untuk PDF dan gambar JPG, PNG, GIF, WEBP, BMP."},415);
-    const infoR=await fetch("https://api.telegram.org/bot"+env.TELEGRAM_BOT_TOKEN+"/getFile?file_id="+encodeURIComponent(row.telegram_file_id));
+    const fileBotToken=row.telegram_bot_source==="import"?env.TELEGRAM_IMPORT_BOT_TOKEN:env.TELEGRAM_BOT_TOKEN;
+    if(!fileBotToken)return reply({error:"Token bot Telegram untuk sumber file belum dikonfigurasi."},503);
+    const infoR=await fetch("https://api.telegram.org/bot"+fileBotToken+"/getFile?file_id="+encodeURIComponent(row.telegram_file_id));
     const info=await infoR.json().catch(()=>null);if(!infoR.ok||!info?.ok||!info.result?.file_path)return reply({error:info?.description||"Telegram getFile failed"},502);
-    const fileR=await fetch("https://api.telegram.org/file/bot"+env.TELEGRAM_BOT_TOKEN+"/"+info.result.file_path);if(!fileR.ok)return reply({error:"Telegram download failed"},502);
+    const fileR=await fetch("https://api.telegram.org/file/bot"+fileBotToken+"/"+info.result.file_path);if(!fileR.ok)return reply({error:"Telegram download failed"},502);
     return new Response(fileR.body,{headers:{"Content-Type":contentType,"Content-Disposition":"inline; filename*=UTF-8''"+encodeURIComponent(row.original_filename),"X-Content-Type-Options":"nosniff","Content-Security-Policy":"sandbox","Cache-Control":"no-store"}});
   }
   const match=u.pathname.match(/^\/api\/files\/(\d+)\/download$/);
@@ -385,10 +398,12 @@ async function api(req, env) {
     const row=await env.DB.prepare("SELECT * FROM project_files WHERE id=?").bind(Number(match[1])).first();
     if(!row)return reply({error:"File not found"},404);
     if(Number(row.file_size)>MAX_FILE)return reply({error:"File exceeds 20 MB download limit"},413);
-    const infoR=await fetch("https://api.telegram.org/bot"+env.TELEGRAM_BOT_TOKEN+"/getFile?file_id="+encodeURIComponent(row.telegram_file_id));
+    const fileBotToken=row.telegram_bot_source==="import"?env.TELEGRAM_IMPORT_BOT_TOKEN:env.TELEGRAM_BOT_TOKEN;
+    if(!fileBotToken)return reply({error:"Token bot Telegram untuk sumber file belum dikonfigurasi."},503);
+    const infoR=await fetch("https://api.telegram.org/bot"+fileBotToken+"/getFile?file_id="+encodeURIComponent(row.telegram_file_id));
     const info=await infoR.json().catch(()=>null);
     if(!infoR.ok||!info?.ok||!info.result?.file_path)return reply({error:info?.description||"Telegram getFile failed"},502);
-    const fileR=await fetch("https://api.telegram.org/file/bot"+env.TELEGRAM_BOT_TOKEN+"/"+info.result.file_path);
+    const fileR=await fetch("https://api.telegram.org/file/bot"+fileBotToken+"/"+info.result.file_path);
     if(!fileR.ok)return reply({error:"Telegram download failed"},502);
     return new Response(fileR.body,{headers:{"Content-Type":row.mime_type||"application/octet-stream","Content-Disposition":"attachment; filename*=UTF-8''"+encodeURIComponent(row.original_filename),"Cache-Control":"no-store"}});
   }
