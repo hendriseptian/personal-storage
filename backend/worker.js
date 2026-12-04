@@ -1,5 +1,5 @@
 /**
- * PERSONAL VAULT API — Cloudflare Worker
+ * PERSONAL STORAGE API — Cloudflare Worker
  * Separate from hens-assist-api.
  * Required D1 binding: DB -> personal-vault-db
  * Variables: ALLOWED_ORIGIN, TELEGRAM_CHAT_ID, TELEGRAM_TOPIC_ID
@@ -60,7 +60,7 @@ async function telegramUpload(env, file, folder) {
   form.append("chat_id", env.TELEGRAM_CHAT_ID);
   form.append("message_thread_id", env.TELEGRAM_TOPIC_ID);
   form.append("document", file, cleanName(file.name));
-  form.append("caption", ("PERSONAL VAULT\nFolder: " + (folder || "/")).slice(0,900));
+  form.append("caption", ("PERSONAL STORAGE\nFolder: " + (folder || "/")).slice(0,900));
   const r = await fetch("https://api.telegram.org/bot"+env.TELEGRAM_BOT_TOKEN+"/sendDocument",{method:"POST",body:form});
   const j = await r.json().catch(()=>null);
   if (!r.ok || !j?.ok) { const error=new Error(j?.description || "Telegram upload failed"); error.retryAfter=Number(j?.parameters?.retry_after||0); error.telegramErrorCode=Number(j?.error_code||r.status); throw error; }
@@ -70,7 +70,7 @@ async function api(req, env) {
   const u = new URL(req.url), m = req.method;
   if (m==="GET" && u.pathname==="/") {
     let db="connected"; try { await env.DB.prepare("SELECT 1").first(); } catch { db="error"; }
-    return reply({service:"PERSONAL VAULT API",version:VERSION,status:db==="connected"?"online":"degraded",database:db,
+    return reply({service:"PERSONAL STORAGE API",version:VERSION,status:db==="connected"?"online":"degraded",database:db,
       telegram_configured:!!(env.TELEGRAM_BOT_TOKEN&&env.TELEGRAM_CHAT_ID&&env.TELEGRAM_TOPIC_ID),
       auth_configured:!!(env.VAULT_PASSWORD&&env.SESSION_SECRET)},db==="connected"?200:500);
   }
