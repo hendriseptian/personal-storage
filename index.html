@@ -235,7 +235,7 @@ tbody tr:hover{background:#1a2736}
      <div style="display:grid;gap:5px;flex:1;min-width:220px"><label for="telegramImportFolder" style="font-size:11px;color:#91a2bd">Destination folder</label><select id="telegramImportFolder" style="background:#0d1728;border:1px solid #303b49;color:#e8eef8;border-radius:6px;padding:10px;width:100%"><option value="PROJECT STORAGE">PROJECT STORAGE</option></select></div>
      <button class="btn primary" id="importTelegramSelected" type="button" disabled>Import selected (0)</button>
     </div>
-    <div class="table-wrap"><table style="min-width:760px"><thead><tr><th style="width:36px"><input type="checkbox" id="selectTelegramVisible" title="Select visible pending files"></th><th>File name</th><th>Telegram topic</th><th>Size</th><th>Received</th><th>Status</th></tr></thead><tbody id="telegramInboxTable"><tr><td colspan="6"><div class="empty">Loading Telegram inbox…</div></td></tr></tbody></table></div>
+    <div class="table-wrap"><table style="min-width:760px"><thead><tr><th style="width:36px"><input type="checkbox" id="selectTelegramVisible" title="Select visible pending files"></th><th>File name</th><th>Telegram topic</th><th>Size</th><th>Received</th><th>Status</th><th>Action</th></tr></thead><tbody id="telegramInboxTable"><tr><td colspan="7"><div class="empty">Loading Telegram inbox…</div></td></tr></tbody></table></div>
     <p class="sub" style="font-size:10px;margin-top:10px">Catatan: hanya pesan dokumen baru setelah webhook aktif yang dapat masuk ke daftar ini.</p>
    </section>
 
@@ -438,12 +438,19 @@ function populateTelegramFolderSelect(){
 }
 async function loadTelegramInbox(){
  const body=$("telegramInboxTable"),button=$("importTelegramSelected");
- body.innerHTML='<tr><td colspan="6"><div class="empty">Loading Telegram inbox…</div></td></tr>';
+ body.innerHTML='<tr><td colspan="7"><div class="empty">Loading Telegram inbox…</div></td></tr>';
  const result=await api("/api/telegram-import/inbox?status=pending");
  const items=result.items||[];
  $("telegramInboxCount").textContent=items.length+" pending";
- body.innerHTML=items.map(item=>'<tr><td><input class="telegram-inbox-check" type="checkbox" data-id="'+Number(item.id)+'"></td><td><strong>'+esc(item.original_filename)+'</strong>'+(item.caption?'<br><span style="color:#7186a4;font-size:10px">'+esc(item.caption)+'</span>':'')+'</td><td>'+esc(item.message_thread_id||"General")+'</td><td>'+fmtBytes(item.file_size)+'</td><td>'+esc(item.telegram_date||item.received_at||"—")+'</td><td><span class="tag">Pending</span></td></tr>').join("")||'<tr><td colspan="6"><div class="empty">Tidak ada file baru di Telegram Import.</div></td></tr>';
+ body.innerHTML=items.map(item=>'<tr><td><input class="telegram-inbox-check" type="checkbox" data-id="'+Number(item.id)+'"></td><td><strong>'+esc(item.original_filename)+'</strong>'+(item.caption?'<br><span style="color:#7186a4;font-size:10px">'+esc(item.caption)+'</span>':'')+'</td><td>'+esc(item.message_thread_id||"General")+'</td><td>'+fmtBytes(item.file_size)+'</td><td>'+esc(item.telegram_date||item.received_at||"—")+'</td><td><span class="tag">Pending</span></td><td><button class="btn danger telegram-inbox-delete" data-id="'+Number(item.id)+'" type="button">Delete</button></td></tr>').join("")||'<tr><td colspan="7"><div class="empty">Tidak ada file baru di Telegram Import.</div></td></tr>';
  const update=()=>{const count=body.querySelectorAll(".telegram-inbox-check:checked").length;button.textContent="Import selected ("+count+")";button.disabled=count===0;};
+ body.querySelectorAll(".telegram-inbox-delete").forEach(btn=>btn.addEventListener("click",async()=>{
+  const id=Number(btn.dataset.id);
+  if(!confirm("HAPUS PERMANEN? Pesan dan file asli akan dihapus dari Telegram serta data terkait di PERSONAL STORAGE. Tindakan ini tidak dapat dibatalkan."))return;
+  btn.disabled=true;btn.textContent="Deleting…";
+  try{const result=await api("/api/telegram-import/inbox/"+id,{method:"DELETE"});toast(result.message||"File berhasil dihapus permanen.");await loadTelegramInbox();await loadFolders();await loadFiles();await loadStats();}
+  catch(e){toast(e.message||"Gagal menghapus file.",true);btn.disabled=false;btn.textContent="Delete";}
+ }));
  body.querySelectorAll(".telegram-inbox-check").forEach(box=>box.addEventListener("change",update));
  $("selectTelegramVisible").checked=false;
  $("selectTelegramVisible").onchange=()=>{body.querySelectorAll(".telegram-inbox-check").forEach(box=>box.checked=$("selectTelegramVisible").checked);update();};
