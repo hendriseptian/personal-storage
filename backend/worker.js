@@ -161,7 +161,7 @@ async function api(req, env) {
       FROM project_telegram_inbox WHERE status=? ORDER BY received_at DESC,id DESC LIMIT 300`).bind(status).all();
     return reply({items:r.results||[]});
   }
-  const telegramInboxDeleteMatch=u.pathname.match(/^\\/api\\/telegram-import\\/inbox\\/(\\d+)$/);
+  const telegramInboxDeleteMatch=u.pathname.match(/^\/api\/telegram-import\/inbox\/(\d+)$/);
   if(m==="DELETE"&&telegramInboxDeleteMatch){
     const inboxId=Number(telegramInboxDeleteMatch[1]);
     const item=await env.DB.prepare("SELECT id,telegram_chat_id,telegram_message_id,status,imported_file_id,original_filename FROM project_telegram_inbox WHERE id=?").bind(inboxId).first();
