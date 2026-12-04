@@ -122,6 +122,19 @@ tbody tr:hover{background:#1a2736}
  .app{height:auto;min-height:100vh;overflow:visible}
  main{height:auto;min-height:0;overflow:visible}
 }
+/* Independent Windows-Explorer-style scrollbars for folder tree and file workspace */
+@media(min-width:681px){
+ .grid-main{height:calc(100vh - 142px);min-height:360px;overflow:hidden;align-items:stretch!important}
+ #folderPanel{position:relative!important;top:auto!important;height:100%!important;max-height:100%!important;min-height:0!important;overflow-y:auto!important;overflow-x:hidden!important;overscroll-behavior:contain;scrollbar-width:thin}
+ #folderGrid{height:auto!important;max-height:none!important;overflow:visible!important}
+ #filesPanel{height:100%!important;max-height:100%!important;min-height:0!important;overflow-y:auto!important;overflow-x:hidden!important;overscroll-behavior:contain;scrollbar-width:thin}
+ #filesPanel .table-wrap{overflow-x:auto;overflow-y:visible}
+}
+@media(max-width:680px){
+ .grid-main{height:auto;min-height:0;overflow:visible}
+ #folderPanel,#filesPanel{height:auto!important;max-height:none!important;overflow:visible!important}
+ #folderGrid{max-height:260px!important;overflow-y:auto!important}
+}
 /* Scroll and navigation polish: keep global navigation available while browsing long folders */
 .app{min-height:100vh;align-items:start}
 .sidebar{position:sticky;top:0;height:100vh;max-height:100vh;overflow-y:auto;overscroll-behavior:contain;align-self:start;scrollbar-width:thin}
