@@ -67,6 +67,7 @@ async function telegramImportWebhook(req, env) {
   const message = update.message || update.channel_post;
   const doc = message?.document;
   if (!message || !doc) return reply({ok:true,ignored:true});
+  if (/\.bak$/i.test(String(doc.file_name||""))) return reply({ok:true,ignored:true,reason:"excluded_extension",filename:doc.file_name});
 
   const chatId = String(message.chat?.id || "");
   if (chatId !== String(env.TELEGRAM_IMPORT_CHAT_ID)) {
@@ -321,6 +322,8 @@ async function api(req, env) {
     if (!env.TELEGRAM_BOT_TOKEN||!env.TELEGRAM_CHAT_ID||!env.TELEGRAM_TOPIC_ID) return reply({error:"Telegram config incomplete"},503);
     const form=await req.formData().catch(()=>null), file=form?.get("file");
     if (!(file instanceof File)) return reply({error:"file is required"},400);
+    const uploadRelativeName=String(form.get("relative_path")||file.name).split(/[\\/]/).pop();
+    if (/\.bak$/i.test(uploadRelativeName)) return reply({ok:true,skipped:true,reason:"excluded_extension",filename:uploadRelativeName});
     if (file.size<1||file.size>MAX_FILE) return reply({error:"Maximum upload size is 20 MB"},413);
     try {
       const baseFolder=cleanPath(form.get("folder_path")||"");
