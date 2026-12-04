@@ -182,7 +182,7 @@ tbody tr:hover{background:#1a2736}
 <aside class="sidebar">
  <div class="brand"><button class="brand-mark" id="brandExpand" type="button" title="Expand navigation" aria-label="Expand navigation"><img src="./favicon.png" alt="PERSONAL STORAGE"></button><div class="brand-copy"><strong>PERSONAL STORAGE</strong><small>Private file storage</small></div><button class="sidebar-toggle" id="sidebarToggle" type="button" title="Minimize sidebar" aria-label="Minimize sidebar">‹</button></div>
  <div><div class="nav-label">Workspace</div><nav class="nav">
-  <button class="active" data-view="dashboard"><span class="ico">▦</span>Dashboard</button><button data-view="files"><span class="ico">▤</span>All Files</button><button data-view="folders"><span class="ico">▣</span>Folders</button><button data-view="recent"><span class="ico">◷</span>Recent Files</button><button data-view="reports"><span class="ico">⚠</span>Upload Reports</button>
+  <button class="active" data-view="dashboard"><span class="ico">▦</span>Dashboard</button><button data-view="files"><span class="ico">▤</span>All Files</button><button data-view="folders"><span class="ico">▣</span>Folders</button><button data-view="recent"><span class="ico">◷</span>Recent Files</button><button data-view="reports"><span class="ico">⚠</span>Upload Reports</button><button data-view="telegramImport"><span class="ico">⇩</span>Telegram Import</button>
  </nav></div>
  <div><div class="nav-label">Categories</div><nav class="nav">
   <button data-folder="Engineering"><span class="ico">⚙</span>Engineering</button><button data-folder="Digital Projects"><span class="ico">⌘</span>Digital Projects</button><button data-folder="Documents"><span class="ico">▧</span>Documents</button><button data-folder="Media & Photos"><span class="ico">▣</span>Media & Photos</button><button data-folder="Knowledge"><span class="ico">◈</span>Knowledge</button><button data-folder="Archive"><span class="ico">▤</span>Archive</button>
@@ -227,6 +227,16 @@ tbody tr:hover{background:#1a2736}
     <div class="panel-head"><h2>Upload failure reports</h2><div style="display:flex;gap:8px;align-items:center"><span class="tag" id="reportCount">0 reports</span><button class="btn danger" id="clearReports" type="button">Delete all reports</button><button class="btn" id="refreshReports" type="button">Refresh</button></div></div>
     <p class="sub" style="margin:0 0 12px">Daftar file yang gagal di-upload, termasuk file yang melebihi batas 20 MB. File duplikat yang dilewati tidak dihitung sebagai kegagalan.</p>
     <div class="table-wrap"><table><thead><tr><th>Time</th><th>File / full path</th><th>Reason</th><th>Status</th></tr></thead><tbody id="reportTable"><tr><td colspan="5"><div class="empty">Loading reports…</div></td></tr></tbody></table></div>
+   </section>
+   <section id="telegramImportPanel" class="panel hidden" style="grid-column:2;grid-row:1 / span 2;min-width:0">
+    <div class="panel-head"><h2>Telegram Import Inbox</h2><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="tag" id="telegramInboxCount">0 pending</span><button class="btn" id="refreshTelegramInbox" type="button">Refresh</button></div></div>
+    <p class="sub" style="margin:0 0 14px">Pilih dokumen yang dikirim manual ke topik Telegram, tentukan folder tujuan, lalu import metadata ke Explorer. File asli tetap berada di Telegram.</p>
+    <div style="display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin-bottom:12px">
+     <div style="display:grid;gap:5px;flex:1;min-width:220px"><label for="telegramImportFolder" style="font-size:11px;color:#91a2bd">Destination folder</label><select id="telegramImportFolder" style="background:#0d1728;border:1px solid #303b49;color:#e8eef8;border-radius:6px;padding:10px;width:100%"><option value="PROJECT STORAGE">PROJECT STORAGE</option></select></div>
+     <button class="btn primary" id="importTelegramSelected" type="button" disabled>Import selected (0)</button>
+    </div>
+    <div class="table-wrap"><table style="min-width:760px"><thead><tr><th style="width:36px"><input type="checkbox" id="selectTelegramVisible" title="Select visible pending files"></th><th>File name</th><th>Telegram topic</th><th>Size</th><th>Received</th><th>Status</th></tr></thead><tbody id="telegramInboxTable"><tr><td colspan="6"><div class="empty">Loading Telegram inbox…</div></td></tr></tbody></table></div>
+    <p class="sub" style="font-size:10px;margin-top:10px">Catatan: hanya pesan dokumen baru setelah webhook aktif yang dapat masuk ke daftar ini.</p>
    </section>
 
  </div><div class="right-stack">
@@ -376,13 +386,14 @@ async function loadFiles(){
  const body=$("fileTable");let html="";
  window.currentFileRows=rows;selectedDownloadIds.clear();
  childFolders.forEach(f=>{html+='<tr class="folder-entry" data-folder-path="'+esc(f.folder_path)+'"><td></td><td><span class="folder-entry-icon">📁</span>'+esc(f.folder_name)+'</td><td>'+esc(f.folder_path)+'</td><td>—</td><td>—</td><td><span class="tag">Folder</span></td><td>Open ›</td></tr>';});
- rows.forEach(f=>{const id=Number(f.id),size=Number(f.file_size||0),over=size>DOWNLOAD_LIMIT;html+='<tr class="file-entry" data-id="'+id+'" data-name="'+esc(f.original_filename)+'" title="Double-click to preview PDF or image"><td><input class="file-select" type="checkbox" data-id="'+id+'" '+(over?'disabled title="File exceeds 20 MiB download limit"':'')+'></td><td><strong>'+esc(f.original_filename)+'</strong><br><span style="color:#7186a4;font-size:10px">'+esc(f.relative_path)+'</span></td><td>'+esc(f.folder_path||"Root")+'</td><td>'+fmtBytes(f.file_size)+(over?' <span class="tag" title="Exceeds 20 MiB">Over limit</span>':'')+'</td><td>'+esc(f.uploaded_at||"—")+'</td><td><span class="tag">'+esc(f.status||"stored")+'</span></td><td style="white-space:nowrap"><button class="btn download-btn" data-id="'+id+'" '+(over?'disabled title="File exceeds 20 MiB download limit"':'')+'>Download</button> <button class="btn danger delete-btn" data-id="'+id+'">Delete</button></td></tr>';});
+ rows.forEach(f=>{const id=Number(f.id),size=Number(f.file_size||0),over=size>DOWNLOAD_LIMIT,openUrl=f.telegram_open_url||"";html+='<tr class="file-entry" data-id="'+id+'" data-name="'+esc(f.original_filename)+'" title="'+(over?'Use Open in Telegram to download this large file':'Double-click to preview PDF or image')+'"><td><input class="file-select" type="checkbox" data-id="'+id+'" '+(over?'disabled title="File exceeds 20 MiB download limit"':'')+'></td><td><strong>'+esc(f.original_filename)+'</strong><br><span style="color:#7186a4;font-size:10px">'+esc(f.relative_path)+'</span></td><td>'+esc(f.folder_path||"Root")+'</td><td>'+fmtBytes(f.file_size)+(over?' <span class="tag" title="Exceeds 20 MiB">Over limit</span>':'')+'</td><td>'+esc(f.uploaded_at||"—")+'</td><td><span class="tag">'+esc(f.status||"stored")+'</span></td><td style="white-space:nowrap">'+(over?(openUrl?'<button class="btn telegram-open-btn" data-url="'+esc(openUrl)+'">Open in Telegram</button>':'<span class="tag">Telegram link unavailable</span>'):'<button class="btn download-btn" data-id="'+id+'">Download</button>')+' <button class="btn danger delete-btn" data-id="'+id+'">Delete</button></td></tr>';});
  body.innerHTML=html||'<tr><td colspan="7"><div class="empty"><div style="font-size:25px">🗂️</div><strong>This folder is empty</strong><br><span>Create a subfolder or upload files here.</span></div></td></tr>';
  updateDownloadSelection();
  body.querySelectorAll(".folder-entry").forEach(row=>row.addEventListener("click",()=>openFolder(row.dataset.folderPath)));
- body.querySelectorAll(".file-entry").forEach(row=>row.addEventListener("dblclick",()=>previewFile(row.dataset.id,row.dataset.name)));
+ body.querySelectorAll(".file-entry").forEach(row=>row.addEventListener("dblclick",()=>{const f=rows.find(x=>String(x.id)===row.dataset.id);if(Number(f?.file_size||0)>DOWNLOAD_LIMIT){toast("File lebih dari 20 MiB. Gunakan Open in Telegram.",true);return;}previewFile(row.dataset.id,row.dataset.name);}));
  body.querySelectorAll(".file-select").forEach(box=>box.addEventListener("change",()=>{if(box.checked)selectedDownloadIds.add(box.dataset.id);else selectedDownloadIds.delete(box.dataset.id);updateDownloadSelection();}));
  body.querySelectorAll(".download-btn").forEach(b=>b.addEventListener("click",()=>{const row=rows.find(f=>String(f.id)===b.dataset.id);downloadFile(b.dataset.id,row?.original_filename||"download",b);}));
+  body.querySelectorAll(".telegram-open-btn").forEach(b=>b.addEventListener("click",()=>{if(b.dataset.url)window.open(b.dataset.url,"_blank","noopener,noreferrer");}));
  $("selectVisibleFiles").onchange=()=>{body.querySelectorAll(".file-select:not(:disabled)").forEach(box=>{box.checked=$("selectVisibleFiles").checked;if(box.checked)selectedDownloadIds.add(box.dataset.id);else selectedDownloadIds.delete(box.dataset.id);});updateDownloadSelection();};
  $("selectAllFiles").onclick=()=>{const boxes=[...body.querySelectorAll(".file-select:not(:disabled)")],all=boxes.length&&boxes.every(x=>x.checked);boxes.forEach(box=>{box.checked=!all;if(box.checked)selectedDownloadIds.add(box.dataset.id);else selectedDownloadIds.delete(box.dataset.id);});updateDownloadSelection();};
  $("downloadSelected").onclick=downloadSelectedQueue;
@@ -417,6 +428,42 @@ $("fileInput").addEventListener("change",e=>{const files=Array.from(e.target.fil
 $("folderInput").addEventListener("change",e=>{const files=Array.from(e.target.files||[]);if(!files.length){toast("Browser tidak mengembalikan file dari folder. Gunakan Choose folder untuk mencoba pembacaan folder rekursif.",true);return;}addFiles(files);const roots=[...new Set(files.map(f=>(f.webkitRelativePath||"").split("/")[0]).filter(Boolean))];toast(files.length+" file dari "+(roots[0]||"folder")+" berhasil dibaca.");});
 $("targetFolder").addEventListener("change",e=>activeFolder=e.target.value);
 const drop=$("dropzone");drop.addEventListener("dragover",e=>{e.preventDefault();drop.style.borderColor="var(--accent)"});drop.addEventListener("dragleave",()=>drop.style.borderColor="#45618a");drop.addEventListener("drop",e=>{e.preventDefault();drop.style.borderColor="#45618a";addFiles(e.dataTransfer.files);});
+function populateTelegramFolderSelect(){
+ const sel=$("telegramImportFolder"),previous=sel.value;
+ const folders=allFolders.filter(f=>String(f.folder_path||"")==="PROJECT STORAGE"||String(f.folder_path||"").startsWith("PROJECT STORAGE/"));
+ const defaultPath=activeFolder&&String(activeFolder).startsWith("PROJECT STORAGE")?activeFolder:"PROJECT STORAGE";
+ sel.innerHTML=folders.map(f=>'<option value="'+esc(f.folder_path)+'">'+esc(f.folder_path)+'</option>').join("");
+ if(!folders.some(f=>f.folder_path==="PROJECT STORAGE"))sel.insertAdjacentHTML("afterbegin",'<option value="PROJECT STORAGE">PROJECT STORAGE</option>');
+ sel.value=folders.some(f=>f.folder_path===previous)?previous:(folders.some(f=>f.folder_path===defaultPath)?defaultPath:"PROJECT STORAGE");
+}
+async function loadTelegramInbox(){
+ const body=$("telegramInboxTable"),button=$("importTelegramSelected");
+ body.innerHTML='<tr><td colspan="6"><div class="empty">Loading Telegram inbox…</div></td></tr>';
+ const result=await api("/api/telegram-import/inbox?status=pending");
+ const items=result.items||[];
+ $("telegramInboxCount").textContent=items.length+" pending";
+ body.innerHTML=items.map(item=>'<tr><td><input class="telegram-inbox-check" type="checkbox" data-id="'+Number(item.id)+'"></td><td><strong>'+esc(item.original_filename)+'</strong>'+(item.caption?'<br><span style="color:#7186a4;font-size:10px">'+esc(item.caption)+'</span>':'')+'</td><td>'+esc(item.message_thread_id||"General")+'</td><td>'+fmtBytes(item.file_size)+'</td><td>'+esc(item.telegram_date||item.received_at||"—")+'</td><td><span class="tag">Pending</span></td></tr>').join("")||'<tr><td colspan="6"><div class="empty">Tidak ada file baru di Telegram Import.</div></td></tr>';
+ const update=()=>{const count=body.querySelectorAll(".telegram-inbox-check:checked").length;button.textContent="Import selected ("+count+")";button.disabled=count===0;};
+ body.querySelectorAll(".telegram-inbox-check").forEach(box=>box.addEventListener("change",update));
+ $("selectTelegramVisible").checked=false;
+ $("selectTelegramVisible").onchange=()=>{body.querySelectorAll(".telegram-inbox-check").forEach(box=>box.checked=$("selectTelegramVisible").checked);update();};
+ update();
+}
+$("refreshTelegramInbox").addEventListener("click",()=>loadTelegramInbox().catch(e=>toast(e.message,true)));
+$("importTelegramSelected").addEventListener("click",async()=>{
+ const ids=[...$("telegramInboxTable").querySelectorAll(".telegram-inbox-check:checked")].map(x=>Number(x.dataset.id));
+ if(!ids.length)return;
+ const folderPath=$("telegramImportFolder").value||"PROJECT STORAGE";
+ const button=$("importTelegramSelected");button.disabled=true;let ok=0,failed=0;
+ for(let i=0;i<ids.length;i++){
+  button.textContent="Importing "+(i+1)+"/"+ids.length+"…";
+  try{await api("/api/telegram-import/import",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({inbox_id:ids[i],folder_path:folderPath})});ok++;}
+  catch(e){failed++;toast("Import gagal untuk item #"+ids[i]+": "+e.message,true);}
+ }
+ await loadFolders();activeFolder=folderPath;await loadFiles();await loadStats();await loadTelegramInbox();
+ toast("Telegram Import selesai: "+ok+" berhasil, "+failed+" gagal.",failed>0);
+ button.disabled=false;
+});
 async function loadReports(){
  const r=await api("/api/reports"),rows=r.reports||[];
  $("reportCount").textContent=rows.length+" reports";
@@ -453,8 +500,8 @@ $("startUpload").addEventListener("click",async()=>{if(!selectedFiles.length)ret
  if(!uploaded&&lastError){fail++;await logUploadFailure(file,$("targetFolder").value,lastError.message);doneBytes+=file.size;toast(file.name+": "+lastError.message,true);}}const pct=Math.round(((i+1)/total)*100);$("progressFill").style.width=pct+"%";$("progressPercent").textContent=pct+"%";$("progressCounts").textContent=(i+1)+" / "+total+" files · "+ok+" OK · "+skipped+" skipped · "+fail+" failed";$("progressBytes").textContent=fmtBytes(doneBytes)+" / "+fmtBytes(totalBytes);}selectedFiles=[];$("fileInput").value="";$("folderInput").value="";renderSelected();btn.disabled=false;btn.textContent="Upload selected files";$("progressLabel").textContent="Upload complete";await loadDashboard();toast("Upload selesai: "+ok+" berhasil, "+skipped+" duplikat dilewati, "+fail+" gagal.",fail>0);});
 $("searchInput").addEventListener("input",()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>loadFiles().catch(e=>toast(e.message,true)),350);});$("clearSearch").addEventListener("click",()=>{$("searchInput").value="";activeFolder="";loadFiles();});$("refreshFolders").addEventListener("click",e=>{e.preventDefault();loadFolders();});$("createFolderBtn").addEventListener("click",async()=>{const parent=$("targetFolder").value||activeFolder||"";const name=prompt("Nama folder baru"+(parent?" di dalam "+parent:" di root")+":");if(!name||!name.trim())return;const path=[parent,name.trim()].filter(Boolean).join("/");try{await api("/api/folders",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({path})});activeFolder=path;await loadFolders();$("targetFolder").value=path;$("fileHeading").textContent="Files · "+path;await loadFiles();toast("Folder berhasil dibuat: "+path);}catch(e){toast(e.message,true);}});
 
-const viewNames={dashboard:["Dashboard","Your files, organized.","A single place for your personal documents and project files.","Recent files"],files:["All Files","All your files in one place.","Browse and search your indexed documents.","All files"],folders:["Folders","Your folder structure.","Choose a folder to view its files.","Files in folders"],recent:["Recent Files","Recently added to your vault.","Your latest stored files.","Recent files"],reports:["Upload Reports","Review files that failed to upload.","See the reason and original path for every failed file.","Upload failure reports"]};
-document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll("[data-view]").forEach(x=>x.classList.remove("active"));b.classList.add("active");const view=b.dataset.view,v=viewNames[view];$("crumbView").textContent=v[0];$("pageTitle").textContent=v[1];$("pageSub").textContent=v[2];$("fileHeading").textContent=v[3];const isReports=view==="reports";$("filesPanel").classList.toggle("hidden",isReports);$("reportsPanel").classList.toggle("hidden",!isReports);if(view==="folders")activeFolder="";if(isReports)loadReports().catch(e=>toast(e.message,true));else loadFiles();}));
+const viewNames={dashboard:["Dashboard","Your files, organized.","A single place for your personal documents and project files.","Recent files"],files:["All Files","All your files in one place.","Browse and search your indexed documents.","All files"],folders:["Folders","Your folder structure.","Choose a folder to view its files.","Files in folders"],recent:["Recent Files","Recently added to your vault.","Your latest stored files.","Recent files"],reports:["Upload Reports","Review files that failed to upload.","See the reason and original path for every failed file.","Upload failure reports"],telegramImport:["Telegram Import","Bring manually uploaded Telegram files into your Explorer.","Select documents from Telegram and assign their destination folder.","Telegram Import Inbox"]};
+document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll("[data-view]").forEach(x=>x.classList.remove("active"));b.classList.add("active");const view=b.dataset.view,v=viewNames[view];$("crumbView").textContent=v[0];$("pageTitle").textContent=v[1];$("pageSub").textContent=v[2];$("fileHeading").textContent=v[3];const isReports=view==="reports",isTelegram=view==="telegramImport";$("filesPanel").classList.toggle("hidden",isReports||isTelegram);$("reportsPanel").classList.toggle("hidden",!isReports);$("telegramImportPanel").classList.toggle("hidden",!isTelegram);$("folderPanel").classList.toggle("hidden",isReports||isTelegram);document.querySelector(".explorer-toolbar").classList.toggle("hidden",isReports||isTelegram);if(view==="folders")activeFolder="";if(isReports)loadReports().catch(e=>toast(e.message,true));else if(isTelegram){populateTelegramFolderSelect();loadTelegramInbox().catch(e=>toast(e.message,true));}else loadFiles();}));
 document.querySelectorAll("[data-folder]").forEach(b=>b.addEventListener("click",()=>{activeFolder=b.dataset.folder;$("targetFolder").value=activeFolder;$("crumbView").textContent=activeFolder;$("pageTitle").textContent=activeFolder;$("pageSub").textContent="Files stored in this folder."; $("fileHeading").textContent="Files · "+activeFolder;loadFiles();}));
 if(token){hideLogin();localStorage.setItem("pv_token",token);sessionStorage.removeItem("pv_token");initialize().catch(e=>{toast("Tidak dapat memulihkan sesi: "+e.message,true);});}else showLogin();
 </script></body></html>
