@@ -106,6 +106,21 @@ tbody tr:hover{background:#1a2736}
  .explorer-toolbar{align-items:stretch}
  .explorer-breadcrumb{flex-basis:100%;order:5}
 }
+/* Scroll and navigation polish: keep global navigation available while browsing long folders */
+.app{min-height:100vh;align-items:start}
+.sidebar{position:sticky;top:0;height:100vh;max-height:100vh;overflow-y:auto;overscroll-behavior:contain;align-self:start;scrollbar-width:thin}
+main{min-width:0}
+.topbar{position:sticky;top:0;z-index:15;min-height:52px}
+#folderPanel{position:sticky;top:64px;align-self:start;max-height:calc(100vh - 80px);overflow:hidden}
+#folderGrid{max-height:calc(100vh - 190px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+#filesPanel{min-width:0}
+#filesPanel .table-wrap{max-height:none}
+@media(max-width:680px){
+ .sidebar{position:relative;height:auto;max-height:none;overflow:visible}
+ .topbar{top:0}
+ #folderPanel{position:relative;top:auto;max-height:none}
+ #folderGrid{max-height:260px}
+}
 /* Hierarchical year/project Explorer */
 #folderPanel .panel-head h2{font-size:13px}
 #folderGrid{display:block!important;max-height:calc(100vh - 230px);overflow:auto;padding:4px 0}
