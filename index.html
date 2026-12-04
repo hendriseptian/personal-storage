@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b1220">
-<title>PERSONAL VAULT</title>
+<title>PERSONAL STORAGE</title>
 <style>
 :root{--bg:#0b1220;--panel:#111b2e;--panel2:#162238;--line:#24334d;--text:#e8eef8;--muted:#91a2bd;--accent:#69a7ff;--blue:#397ee8;--green:#45c49a;--yellow:#e7b85c;--red:#ed7777;--r:14px}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 Inter,Segoe UI,Arial,sans-serif}button,input,select{font:inherit}button{cursor:pointer}.hidden{display:none!important}
@@ -179,7 +179,7 @@ tbody tr:hover{background:#1a2736}
 <body>
 <div class="app">
 <aside class="sidebar">
- <div class="brand"><button class="brand-mark" id="brandExpand" type="button" title="Expand navigation" aria-label="Expand navigation"><img src="./favicon.png" alt="PERSONAL VAULT"></button><div class="brand-copy"><strong>PERSONAL VAULT</strong><small>Private file storage</small></div><button class="sidebar-toggle" id="sidebarToggle" type="button" title="Minimize sidebar" aria-label="Minimize sidebar">‹</button></div>
+ <div class="brand"><button class="brand-mark" id="brandExpand" type="button" title="Expand navigation" aria-label="Expand navigation"><img src="./favicon.png" alt="PERSONAL STORAGE"></button><div class="brand-copy"><strong>PERSONAL STORAGE</strong><small>Private file storage</small></div><button class="sidebar-toggle" id="sidebarToggle" type="button" title="Minimize sidebar" aria-label="Minimize sidebar">‹</button></div>
  <div><div class="nav-label">Workspace</div><nav class="nav">
   <button class="active" data-view="dashboard"><span class="ico">▦</span>Dashboard</button><button data-view="files"><span class="ico">▤</span>All Files</button><button data-view="folders"><span class="ico">▣</span>Folders</button><button data-view="recent"><span class="ico">◷</span>Recent Files</button><button data-view="reports"><span class="ico">⚠</span>Upload Reports</button>
  </nav></div>
@@ -189,7 +189,7 @@ tbody tr:hover{background:#1a2736}
  <div class="side-bottom"><strong>Telegram Storage</strong><p>Original files are stored in your private Telegram topic.</p><div class="side-storage"><div class="side-storage-head"><span>Storage used</span><span>▤</span></div><strong class="side-storage-value" id="sidebarStorageUsed">—</strong><span class="side-storage-note">Total indexed file size</span></div></div>
 </aside>
 <main>
-<header class="topbar"><div style="display:flex;align-items:center;gap:12px"><button class="mobile-menu" aria-label="Menu">☰</button><div class="crumb">PERSONAL VAULT <span style="color:#536782">/</span> <b id="crumbView">Dashboard</b></div></div><div class="top-actions"><span class="status" id="connectionStatus">● Checking backend</span><button class="btn" id="logoutBtn">Logout</button><div class="avatar">H</div></div></header>
+<header class="topbar"><div style="display:flex;align-items:center;gap:12px"><button class="mobile-menu" aria-label="Menu">☰</button><div class="crumb">PERSONAL STORAGE <span style="color:#536782">/</span> <b id="crumbView">Dashboard</b></div></div><div class="top-actions"><span class="status" id="connectionStatus">● Checking backend</span><button class="btn" id="logoutBtn">Logout</button><div class="avatar">H</div></div></header>
 <section class="content">
  <div class="welcome"><div><h1 id="pageTitle">Your files, organized.</h1><p class="sub" id="pageSub">A single place for your personal documents and project files.</p></div><button class="btn primary" id="uploadTop">＋ Upload files</button></div>
 <div class="explorer-toolbar">
@@ -197,7 +197,7 @@ tbody tr:hover{background:#1a2736}
   <button class="btn" id="explorerNewFolder" type="button">＋ New folder</button>
   <button class="btn" id="explorerUploadFolderTop" type="button">▣ Upload folder</button>
   <span class="tool-sep"></span>
-  <div class="explorer-breadcrumb" id="explorerBreadcrumb"><button type="button" data-path="">PERSONAL VAULT</button></div>
+  <div class="explorer-breadcrumb" id="explorerBreadcrumb"><button type="button" data-path="">PERSONAL STORAGE</button></div>
 </div>
  <div class="stats">
   <div class="stat"><div class="stat-top"><span>Total files</span><span class="stat-icon">▤</span></div><div class="stat-value" id="totalFiles">—</div><div class="stat-note">Files indexed in D1</div></div>
@@ -235,15 +235,15 @@ tbody tr:hover{background:#1a2736}
    <div class="activity-item"><span class="activity-dot"></span><div><strong>GitHub Pages</strong><small>Web interface</small></div></div><div class="activity-item"><span class="activity-dot"></span><div><strong>Cloudflare Worker</strong><small>Authenticated API gateway</small></div></div><div class="activity-item"><span class="activity-dot"></span><div><strong>Cloudflare D1</strong><small>Folders and file index</small></div></div><div class="activity-item"><span class="activity-dot"></span><div><strong>Telegram</strong><small>Original file storage</small></div></div><div class="activity-item"><span class="activity-dot"></span><div><strong>Gemini AI</strong><small>AI processing integration pending</small></div></div>
   </div></section>
  </div></div>
-</section><footer><span>PERSONAL VAULT · Personal file management</span><span>Connected to Cloudflare Worker and Telegram</span></footer>
+</section><footer><span>PERSONAL STORAGE · Personal file management</span><span>Connected to Cloudflare Worker and Telegram</span></footer>
 </main></div>
-<div class="modal-backdrop" id="loginModal"><form class="modal" id="loginForm"><div class="brand" style="padding:0 0 16px"><div class="brand-mark"><img src="./favicon.png" alt="PERSONAL VAULT"></div><div><strong>PERSONAL VAULT</strong><small>Secure owner login</small></div></div><h2>Welcome back</h2><p>Masukkan password untuk membuka penyimpanan pribadi Anda.</p><div class="field"><label for="passwordInput">Vault password</label><input id="passwordInput" type="password" autocomplete="current-password" required placeholder="Masukkan password"></div><div class="error" id="loginError"></div><button class="btn primary" id="loginSubmit" type="submit">Login to Vault</button></form></div>
-<div class="modal-backdrop hidden" id="passwordConfirmModal" style="z-index:50"><form class="modal" id="passwordConfirmForm"><h2 id="passwordConfirmTitle">Confirm deletion</h2><p id="passwordConfirmMessage">Masukkan password PERSONAL VAULT untuk melanjutkan.</p><div class="field"><label for="passwordConfirmInput">Vault password</label><input id="passwordConfirmInput" type="password" autocomplete="current-password" required placeholder="Masukkan password"></div><div style="display:flex;gap:10px"><button class="btn" id="passwordConfirmCancel" type="button">Cancel</button><button class="btn primary" id="passwordConfirmSubmit" type="submit">Confirm</button></div></form></div>
+<div class="modal-backdrop" id="loginModal"><form class="modal" id="loginForm"><div class="brand" style="padding:0 0 16px"><div class="brand-mark"><img src="./favicon.png" alt="PERSONAL STORAGE"></div><div><strong>PERSONAL STORAGE</strong><small>Secure owner login</small></div></div><h2>Welcome back</h2><p>Masukkan password untuk membuka penyimpanan pribadi Anda.</p><div class="field"><label for="passwordInput">Storage password</label><input id="passwordInput" type="password" autocomplete="current-password" required placeholder="Masukkan password"></div><div class="error" id="loginError"></div><button class="btn primary" id="loginSubmit" type="submit">Login to Vault</button></form></div>
+<div class="modal-backdrop hidden" id="passwordConfirmModal" style="z-index:50"><form class="modal" id="passwordConfirmForm"><h2 id="passwordConfirmTitle">Confirm deletion</h2><p id="passwordConfirmMessage">Masukkan password PERSONAL STORAGE untuk melanjutkan.</p><div class="field"><label for="passwordConfirmInput">Storage password</label><input id="passwordConfirmInput" type="password" autocomplete="current-password" required placeholder="Masukkan password"></div><div style="display:flex;gap:10px"><button class="btn" id="passwordConfirmCancel" type="button">Cancel</button><button class="btn primary" id="passwordConfirmSubmit" type="submit">Confirm</button></div></form></div>
 <div class="preview-backdrop hidden" id="previewModal" role="dialog" aria-modal="true" aria-label="File preview"><div class="preview-window"><div class="preview-head"><div class="preview-title" id="previewTitle">Preview</div><div class="preview-spacer"></div><button class="btn" id="previewOpen" type="button">Open in new tab</button><button class="btn" id="previewClose" type="button">Close</button></div><div class="preview-body" id="previewBody"><div class="preview-hint">Loading preview…</div></div></div></div>
 <div id="toast" class="toast hidden"></div>
 <script>
 const API_BASE = "https://personal-vault-api.hendriseptian25.workers.dev";
-let token = localStorage.getItem("pv_token") || sessionStorage.getItem("pv_token") || "";
+let token = localStorage.getItem("ps_token") || sessionStorage.getItem("ps_token") || "";
 let selectedFiles = [];
 let activeFolder = "";
 let allFolders = [];
@@ -266,8 +266,8 @@ function toast(message,bad=false){const t=$("toast");t.textContent=message;t.cla
 async function api(path,options={}){const headers=new Headers(options.headers||{});if(token)headers.set("Authorization","Bearer "+token);const res=await fetch(API_BASE+path,{...options,headers});let data;if((res.headers.get("content-type")||"").includes("application/json"))data=await res.json();else data=res;if(res.status===401){logout(false);throw new Error(data?.error||"Sesi berakhir. Silakan login kembali.");}if(!res.ok){const error=new Error(data?.error||("API error "+res.status));error.retryAfter=Number(data?.retry_after||0);error.status=res.status;throw error;}return data}
 function showLogin(){ $("loginModal").classList.remove("hidden");$("passwordInput").focus(); }
 function hideLogin(){ $("loginModal").classList.add("hidden"); }
-function logout(show=true){token="";localStorage.removeItem("pv_token");sessionStorage.removeItem("pv_token");$("connectionStatus").textContent="● Login required";$("connectionStatus").classList.remove("ok");showLogin();if(show)toast("Anda telah logout.");}
-$("loginForm").addEventListener("submit",async e=>{e.preventDefault();$("loginSubmit").disabled=true;$("loginError").textContent="Memeriksa password…";try{const r=await fetch(API_BASE+"/api/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:$("passwordInput").value})});const data=await r.json();if(!r.ok)throw new Error(data.error||"Login gagal");token=data.token;localStorage.setItem("pv_token",token);sessionStorage.removeItem("pv_token");$("passwordInput").value="";$("loginError").textContent="";hideLogin();await initialize();}catch(err){$("loginError").textContent=err.message;}finally{$("loginSubmit").disabled=false;}});
+function logout(show=true){token="";localStorage.removeItem("ps_token");sessionStorage.removeItem("ps_token");$("connectionStatus").textContent="● Login required";$("connectionStatus").classList.remove("ok");showLogin();if(show)toast("Anda telah logout.");}
+$("loginForm").addEventListener("submit",async e=>{e.preventDefault();$("loginSubmit").disabled=true;$("loginError").textContent="Memeriksa password…";try{const r=await fetch(API_BASE+"/api/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:$("passwordInput").value})});const data=await r.json();if(!r.ok)throw new Error(data.error||"Login gagal");token=data.token;localStorage.setItem("ps_token",token);sessionStorage.removeItem("ps_token");$("passwordInput").value="";$("loginError").textContent="";hideLogin();await initialize();}catch(err){$("loginError").textContent=err.message;}finally{$("loginSubmit").disabled=false;}});
 $("logoutBtn").addEventListener("click",()=>logout());
 async function initialize(){try{await loadDashboard();$("connectionStatus").textContent="● Backend connected";$("connectionStatus").classList.add("ok");}catch(e){$("connectionStatus").textContent="● Connection error";$("connectionStatus").classList.remove("ok");toast(e.message,true);}}
 async function loadDashboard(){await loadStats();await loadFolders();await loadFiles();}
@@ -301,13 +301,13 @@ async function loadFolders(){
  if([...sel.options].some(o=>o.value===current))sel.value=current;else if(activeFolder)sel.value=activeFolder;
  renderExplorerBreadcrumb();
 }
-function renderExplorerBreadcrumb(){const box=$("explorerBreadcrumb");if(!box)return;const parts=activeFolder?activeFolder.split("/"):[];box.innerHTML='<button type="button" data-path="">PERSONAL VAULT</button>'+parts.map((part,i)=>'<span>›</span><button type="button" data-path="'+esc(parts.slice(0,i+1).join("/"))+'">'+esc(part)+'</button>').join("");box.querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>openFolder(b.dataset.path||"")));}
-function openFolder(path,options={}){path=String(path||"").replace(/^\/+|\/+$/g,"");const push=options.push!==false;if(push){const hash=path?"#folder="+encodeURIComponent(path):"";history.pushState({pvFolder:path},"",location.pathname+location.search+hash);}activeFolder=path;let p="";for(const part of path.split("/").slice(0,-1)){p=p?p+"/"+part:part;expandedFolders.add(p);}loadFolders().then(()=>{renderExplorerBreadcrumb();$("targetFolder").value=path;$("fileHeading").textContent=path||"PERSONAL VAULT";$("crumbView").textContent=path||"PERSONAL VAULT";$("pageTitle").textContent=path||"PERSONAL VAULT";$("pageSub").textContent="Folder contents · create subfolders, upload files, or delete items.";return loadFiles();}).catch(e=>toast(e.message,true));}
+function renderExplorerBreadcrumb(){const box=$("explorerBreadcrumb");if(!box)return;const parts=activeFolder?activeFolder.split("/"):[];box.innerHTML='<button type="button" data-path="">PERSONAL STORAGE</button>'+parts.map((part,i)=>'<span>›</span><button type="button" data-path="'+esc(parts.slice(0,i+1).join("/"))+'">'+esc(part)+'</button>').join("");box.querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>openFolder(b.dataset.path||"")));}
+function openFolder(path,options={}){path=String(path||"").replace(/^\/+|\/+$/g,"");const push=options.push!==false;if(push){const hash=path?"#folder="+encodeURIComponent(path):"";history.pushState({pvFolder:path},"",location.pathname+location.search+hash);}activeFolder=path;let p="";for(const part of path.split("/").slice(0,-1)){p=p?p+"/"+part:part;expandedFolders.add(p);}loadFolders().then(()=>{renderExplorerBreadcrumb();$("targetFolder").value=path;$("fileHeading").textContent=path||"PERSONAL STORAGE";$("crumbView").textContent=path||"PERSONAL STORAGE";$("pageTitle").textContent=path||"PERSONAL STORAGE";$("pageSub").textContent="Folder contents · create subfolders, upload files, or delete items.";return loadFiles();}).catch(e=>toast(e.message,true));}
 window.addEventListener("popstate",event=>{const path=event.state&&typeof event.state.pvFolder==="string"?event.state.pvFolder:"";openFolder(path,{push:false});});
 async function deleteFolder(path){
- const confirmed=confirm("HAPUS FOLDER DAN SELURUH ISINYA?\n\n"+path+"\n\nSemua file di dalam folder dan seluruh subfolder akan dihapus dari Telegram dan PERSONAL VAULT. Tindakan ini tidak dapat dibatalkan.\n\nLanjutkan?");
+ const confirmed=confirm("HAPUS FOLDER DAN SELURUH ISINYA?\n\n"+path+"\n\nSemua file di dalam folder dan seluruh subfolder akan dihapus dari Telegram dan PERSONAL STORAGE. Tindakan ini tidak dapat dibatalkan.\n\nLanjutkan?");
  if(!confirmed)return;
- const password=await askVaultPassword("Masukkan password PERSONAL VAULT untuk mengonfirmasi penghapusan folder: "+path,"Hapus folder");
+ const password=await askVaultPassword("Masukkan password PERSONAL STORAGE untuk mengonfirmasi penghapusan folder: "+path,"Hapus folder");
  if(password===null)return;
  if(!password.trim()){toast("Password wajib diisi.",true);return;}
  try{
@@ -349,12 +349,12 @@ async function loadFiles(){
  body.querySelectorAll(".file-entry").forEach(row=>row.addEventListener("dblclick",()=>previewFile(row.dataset.id,row.dataset.name)));
  body.querySelectorAll(".download-btn").forEach(b=>b.addEventListener("click",()=>{const row=rows.find(f=>String(f.id)===b.dataset.id);downloadFile(b.dataset.id,row?.original_filename||"download",b);}));
  body.querySelectorAll(".delete-btn").forEach(b=>b.addEventListener("click",()=>deleteFile(b.dataset.id,b)));
- $("fileHeading").textContent=activeFolder||"PERSONAL VAULT";
+ $("fileHeading").textContent=activeFolder||"PERSONAL STORAGE";
 }
 async function deleteFile(id,button){
  const row=button.closest("tr");
  const filename=row?.querySelector("td strong")?.textContent||("file #"+id);
- if(!confirm("Hapus \""+filename+"\" dari Telegram dan PERSONAL VAULT? Tindakan ini tidak dapat dibatalkan."))return;
+ if(!confirm("Hapus \""+filename+"\" dari Telegram dan PERSONAL STORAGE? Tindakan ini tidak dapat dibatalkan."))return;
  button.disabled=true;button.textContent="Deleting…";
  try{
   const result=await api("/api/files/"+encodeURIComponent(id)+"/delete",{method:"POST"});
@@ -391,7 +391,7 @@ async function logUploadFailure(file,folder,message){
 $("refreshReports").addEventListener("click",()=>loadReports().catch(e=>toast(e.message,true)));
 $("clearReports").addEventListener("click",async()=>{
  if(!confirm("Hapus SEMUA laporan kegagalan upload? File yang tersimpan di Telegram tidak akan dihapus."))return;
- const password=await askVaultPassword("Masukkan password PERSONAL VAULT untuk menghapus semua laporan kegagalan upload.","Hapus semua laporan");
+ const password=await askVaultPassword("Masukkan password PERSONAL STORAGE untuk menghapus semua laporan kegagalan upload.","Hapus semua laporan");
  if(password===null)return;if(!password){toast("Password wajib diisi.",true);return;}
  const btn=$("clearReports");btn.disabled=true;
  try{const result=await api("/api/reports",{method:"DELETE",headers:{"Content-Type":"application/json"},body:JSON.stringify({password})});toast(result.message||"Semua laporan berhasil dihapus.");await loadReports();}
@@ -418,5 +418,5 @@ $("searchInput").addEventListener("input",()=>{clearTimeout(searchTimer);searchT
 const viewNames={dashboard:["Dashboard","Your files, organized.","A single place for your personal documents and project files.","Recent files"],files:["All Files","All your files in one place.","Browse and search your indexed documents.","All files"],folders:["Folders","Your folder structure.","Choose a folder to view its files.","Files in folders"],recent:["Recent Files","Recently added to your vault.","Your latest stored files.","Recent files"],reports:["Upload Reports","Review files that failed to upload.","See the reason and original path for every failed file.","Upload failure reports"]};
 document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll("[data-view]").forEach(x=>x.classList.remove("active"));b.classList.add("active");const view=b.dataset.view,v=viewNames[view];$("crumbView").textContent=v[0];$("pageTitle").textContent=v[1];$("pageSub").textContent=v[2];$("fileHeading").textContent=v[3];const isReports=view==="reports";$("filesPanel").classList.toggle("hidden",isReports);$("reportsPanel").classList.toggle("hidden",!isReports);if(view==="folders")activeFolder="";if(isReports)loadReports().catch(e=>toast(e.message,true));else loadFiles();}));
 document.querySelectorAll("[data-folder]").forEach(b=>b.addEventListener("click",()=>{activeFolder=b.dataset.folder;$("targetFolder").value=activeFolder;$("crumbView").textContent=activeFolder;$("pageTitle").textContent=activeFolder;$("pageSub").textContent="Files stored in this folder."; $("fileHeading").textContent="Files · "+activeFolder;loadFiles();}));
-if(token){hideLogin();localStorage.setItem("pv_token",token);sessionStorage.removeItem("pv_token");initialize().catch(e=>{toast("Tidak dapat memulihkan sesi: "+e.message,true);});}else showLogin();
+if(token){hideLogin();localStorage.setItem("ps_token",token);sessionStorage.removeItem("ps_token");initialize().catch(e=>{toast("Tidak dapat memulihkan sesi: "+e.message,true);});}else showLogin();
 </script></body></html>
