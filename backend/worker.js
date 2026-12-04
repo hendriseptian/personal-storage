@@ -161,6 +161,20 @@ async function api(req, env) {
       FROM project_telegram_inbox WHERE status=? ORDER BY received_at DESC,id DESC LIMIT 300`).bind(status).all();
     return reply({items:r.results||[]});
   }
+  const telegramInboxDeleteMatch=u.pathname.match(/^\\/api\\/telegram-import\\/inbox\\/(\\d+)$/);
+  if(m==="DELETE"&&telegramInboxDeleteMatch){
+    const inboxId=Number(telegramInboxDeleteMatch[1]);
+    const item=await env.DB.prepare("SELECT id,telegram_chat_id,telegram_message_id,status,imported_file_id,original_filename FROM project_telegram_inbox WHERE id=?").bind(inboxId).first();
+    if(!item)return reply({error:"Telegram inbox item tidak ditemukan."},404);
+    const deleteToken=env.TELEGRAM_IMPORT_BOT_TOKEN;
+    if(!deleteToken)return reply({error:"TELEGRAM_IMPORT_BOT_TOKEN belum dikonfigurasi."},503);
+    const tgResponse=await fetch("https://api.telegram.org/bot"+deleteToken+"/deleteMessage",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({chat_id:item.telegram_chat_id,message_id:item.telegram_message_id})});
+    const tg=await tgResponse.json().catch(()=>null);
+    if(!tgResponse.ok||!tg?.ok){const reason=tg?.description||"Telegram menolak penghapusan pesan.";return reply({error:"Penghapusan dibatalkan. Pesan Telegram belum terhapus: "+reason,telegram_error_code:tg?.error_code||tgResponse.status},409);}
+    if(item.imported_file_id)await env.DB.prepare("DELETE FROM project_files WHERE id=?").bind(item.imported_file_id).run();
+    await env.DB.prepare("DELETE FROM project_telegram_inbox WHERE id=?").bind(inboxId).run();
+    return reply({ok:true,id:inboxId,filename:item.original_filename,message:"Pesan dan file asli berhasil dihapus dari Telegram. Data terkait di PERSONAL STORAGE juga dihapus."});
+  }
   if (m==="POST" && u.pathname==="/api/telegram-import/import") {
     const body=await req.json().catch(()=>null);
     const inboxId=Number(body?.inbox_id);
