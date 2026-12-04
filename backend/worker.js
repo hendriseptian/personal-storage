@@ -5,9 +5,13 @@
  * Variables: ALLOWED_ORIGIN, TELEGRAM_CHAT_ID, TELEGRAM_TOPIC_ID
  * Secrets: VAULT_PASSWORD, SESSION_SECRET, TELEGRAM_BOT_TOKEN
  */
-const VERSION = "1.11.0";
+const VERSION = "1.12.0";
 const MAX_FILE = 20 * 1024 * 1024;
 const SESSION_TTL = 30 * 24 * 60 * 60;
+const STORAGE_TOPICS=Object.freeze({"PROJECT STORAGE":93,"PERSONAL STORAGE":2615,"IPAD STORAGE":2616,"IPHONE STORAGE":2617});
+function storageRoot(path){const first=String(path||"").split("/")[0];return Object.prototype.hasOwnProperty.call(STORAGE_TOPICS,first)?first:"PROJECT STORAGE";}
+function topicForFolder(path){return STORAGE_TOPICS[storageRoot(path)];}
+function rootForTopic(id){const found=Object.entries(STORAGE_TOPICS).find(([,topic])=>Number(topic)===Number(id));return found?found[0]:"PROJECT STORAGE";}
 
 const reply = (data, status = 200, headers = {}) => new Response(JSON.stringify(data), {
   status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...headers }
@@ -106,10 +110,10 @@ async function telegramImportWebhook(req, env) {
   }
 }
 
-async function telegramUpload(env, file, folder) {
+async function telegramUpload(env, file, folder, topicId) {
   const form = new FormData();
   form.append("chat_id", env.TELEGRAM_CHAT_ID);
-  form.append("message_thread_id", env.TELEGRAM_TOPIC_ID);
+  form.append("message_thread_id", String(topicId));
   form.append("document", file, cleanName(file.name));
   form.append("caption", ("PERSONAL STORAGE\nFolder: " + (folder || "/")).slice(0,900));
 
@@ -245,6 +249,7 @@ async function api(req, env) {
     try { folder=cleanPath(body?.folder_path||""); } catch(e) { return reply({error:e.message},400); }
     const item=await env.DB.prepare("SELECT * FROM project_telegram_inbox WHERE id=?").bind(inboxId).first();
     if(!item)return reply({error:"Telegram inbox item not found"},404);
+    const topicRoot=rootForTopic(item.message_thread_id);if(folder!==topicRoot&&!folder.startsWith(topicRoot+"/"))folder=topicRoot;
     if(item.status==="imported"&&item.imported_file_id)return reply({ok:true,already_imported:true,file_id:item.imported_file_id});
     const folderId=await ensureFolder(env.DB,folder);
     const duplicate=await env.DB.prepare("SELECT id FROM project_files WHERE telegram_chat_id=? AND telegram_message_id=? LIMIT 1")
@@ -301,6 +306,7 @@ async function api(req, env) {
     return reply({total_files:f.n,total_folders:d.n,storage_bytes:b.n,ai_processed:a.n});
   }
   if (m==="GET" && u.pathname==="/api/folders") {
+    for(const root of Object.keys(STORAGE_TOPICS)) await ensureFolder(env.DB,root);
     const r=await env.DB.prepare("SELECT f.*, (SELECT COUNT(*) FROM project_files p WHERE p.folder_id=f.id) file_count FROM project_folders f ORDER BY folder_path").all();
     return reply({folders:r.results||[]});
   }
@@ -319,6 +325,7 @@ async function api(req, env) {
     const raw=u.searchParams.get("path")||"";
     let path; try { path=cleanPath(raw); } catch(e) { return reply({error:e.message},400); }
     if (!path) return reply({error:"Root folder tidak dapat dihapus."},400);
+    if(Object.prototype.hasOwnProperty.call(STORAGE_TOPICS,path))return reply({error:"Storage utama tidak dapat dihapus."},400);
     const folder=await env.DB.prepare("SELECT id,folder_path FROM project_folders WHERE folder_path=?").bind(path).first();
     if(!folder) return reply({error:"Folder tidak ditemukan."},404);
     const descendants=await env.DB.prepare("SELECT id,folder_path FROM project_folders WHERE folder_path=? OR folder_path LIKE ? ORDER BY LENGTH(folder_path) DESC").bind(path,path+"/%").all();
@@ -380,7 +387,7 @@ async function api(req, env) {
     return reply({files});
   }
   if (m==="POST" && u.pathname==="/api/upload") {
-    if (!env.TELEGRAM_BOT_TOKEN||!env.TELEGRAM_CHAT_ID||!env.TELEGRAM_TOPIC_ID) return reply({error:"Telegram config incomplete"},503);
+    if (!env.TELEGRAM_BOT_TOKEN||!env.TELEGRAM_CHAT_ID) return reply({error:"Telegram config incomplete"},503);
     const form=await req.formData().catch(()=>null), file=form?.get("file");
     if (!(file instanceof File)) return reply({error:"file is required"},400);
     const uploadRelativeName=String(form.get("relative_path")||file.name).split(/[\\/]/).pop();
@@ -402,7 +409,8 @@ async function api(req, env) {
       if(duplicate) return reply({ok:false,duplicate:true,skipped:true,error:"Duplikat: file dengan lokasi dan ukuran yang sama sudah tersimpan.",existing_id:duplicate.id,filename:relativeName},409);
 
       const uploadFile=new File([file],relativeName,{type:file.type||"application/octet-stream"});
-      const msg=await telegramUpload(env,uploadFile,folder), doc=msg.document;
+      const topicId=topicForFolder(baseFolder||folder);
+      const msg=await telegramUpload(env,uploadFile,folder,topicId), doc=msg.document;
       if(!doc?.file_id) throw new Error("Telegram did not return file_id");
       const saved=await env.DB.prepare(`INSERT INTO project_files(folder_id,original_filename,relative_path,telegram_file_id,telegram_file_unique_id,telegram_chat_id,telegram_message_id,message_thread_id,mime_type,file_size,caption,status,ai_status,uploaded_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,'stored','pending',CURRENT_TIMESTAMP)`)
         .bind(folderId,relativeName,relative,doc.file_id,doc.file_unique_id||null,String(msg.chat.id),msg.message_id,msg.message_thread_id||Number(env.TELEGRAM_TOPIC_ID),doc.mime_type||file.type||"application/octet-stream",doc.file_size||file.size,String(form.get("caption")||"").slice(0,500)).run();
