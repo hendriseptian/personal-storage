@@ -5,7 +5,7 @@
  * Variables: ALLOWED_ORIGIN, TELEGRAM_CHAT_ID, TELEGRAM_TOPIC_ID
  * Secrets: VAULT_PASSWORD, SESSION_SECRET, TELEGRAM_BOT_TOKEN
  */
-const VERSION = "1.10.0";
+const VERSION = "1.11.0";
 const MAX_FILE = 20 * 1024 * 1024;
 const SESSION_TTL = 30 * 24 * 60 * 60;
 
@@ -25,6 +25,10 @@ function b64(bytes) {
 async function sign(payload, secret) {
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), {name:"HMAC",hash:"SHA-256"}, false, ["sign"]);
   return b64(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(payload)));
+}
+async function hashShareToken(token) {
+  const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(token));
+  return [...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,"0")).join("");
 }
 async function issueToken(env) {
   const payload = b64(new TextEncoder().encode(JSON.stringify({sub:"owner",exp:Math.floor(Date.now()/1000)+SESSION_TTL})));
@@ -154,8 +158,65 @@ async function api(req, env) {
     if (body?.password!==env.VAULT_PASSWORD) return reply({error:"Password tidak sesuai"},401);
     return reply({ok:true,token:await issueToken(env),expires_in:SESSION_TTL});
   }
+
+  const publicShareMatch=u.pathname.match(/^\/api\/public\/share\/([A-Za-z0-9_-]{32,80})$/);
+  const publicShareDownloadMatch=u.pathname.match(/^\/api\/public\/share\/([A-Za-z0-9_-]{32,80})\/files\/(\d+)$/);
+  if(m==="GET"&&publicShareMatch){
+    const hash=await hashShareToken(publicShareMatch[1]);
+    const share=await env.DB.prepare("SELECT id,expires_at,revoked_at FROM project_share_links WHERE token_hash=?").bind(hash).first();
+    if(!share||share.revoked_at||Date.parse(share.expires_at)<=Date.now())return reply({error:"Link berbagi sudah tidak berlaku atau telah dicabut."},410);
+    const ids=await env.DB.prepare("SELECT file_id FROM project_share_link_files WHERE share_id=? ORDER BY file_id").bind(share.id).all();
+    const files=[];
+    for(const item of (ids.results||[])){const row=await env.DB.prepare("SELECT id,original_filename,file_size,mime_type FROM project_files WHERE id=?").bind(item.file_id).first();if(row)files.push(row);}
+    return reply({ok:true,expires_at:share.expires_at,files});
+  }
+  if(m==="GET"&&publicShareDownloadMatch){
+    const hash=await hashShareToken(publicShareDownloadMatch[1]);
+    const share=await env.DB.prepare("SELECT id,expires_at,revoked_at FROM project_share_links WHERE token_hash=?").bind(hash).first();
+    if(!share||share.revoked_at||Date.parse(share.expires_at)<=Date.now())return reply({error:"Link berbagi sudah tidak berlaku atau telah dicabut."},410);
+    const fileId=Number(publicShareDownloadMatch[2]);
+    const member=await env.DB.prepare("SELECT 1 AS ok FROM project_share_link_files WHERE share_id=? AND file_id=?").bind(share.id,fileId).first();
+    if(!member)return reply({error:"File tidak termasuk dalam link berbagi ini."},404);
+    const row=await env.DB.prepare("SELECT * FROM project_files WHERE id=?").bind(fileId).first();
+    if(!row)return reply({error:"File tidak ditemukan."},404);
+    if(Number(row.file_size)>MAX_FILE)return reply({error:"File melebihi batas berbagi 20 MiB."},413);
+    const fileBotToken=row.telegram_bot_source==="import"?env.TELEGRAM_IMPORT_BOT_TOKEN:env.TELEGRAM_BOT_TOKEN;
+    if(!fileBotToken)return reply({error:"Token bot Telegram untuk sumber file belum dikonfigurasi."},503);
+    const infoR=await fetch("https://api.telegram.org/bot"+fileBotToken+"/getFile?file_id="+encodeURIComponent(row.telegram_file_id));
+    const info=await infoR.json().catch(()=>null);if(!infoR.ok||!info?.ok||!info.result?.file_path)return reply({error:info?.description||"Telegram getFile failed"},502);
+    const fileR=await fetch("https://api.telegram.org/file/bot"+fileBotToken+"/"+info.result.file_path);if(!fileR.ok)return reply({error:"Telegram download failed"},502);
+    return new Response(fileR.body,{headers:{"Content-Type":row.mime_type||"application/octet-stream","Content-Disposition":"attachment; filename*=UTF-8''"+encodeURIComponent(row.original_filename),"X-Content-Type-Options":"nosniff","Cache-Control":"no-store"}});
+  }
   if (!(await authenticated(req,env))) return reply({error:"Unauthorized"},401);
 
+
+  if(m==="POST"&&u.pathname==="/api/share-links"){
+    const body=await req.json().catch(()=>null);
+    const ids=[...new Set((Array.isArray(body?.file_ids)?body.file_ids:[]).map(Number).filter(x=>Number.isSafeInteger(x)&&x>0))];
+    if(!ids.length||ids.length>100)return reply({error:"Pilih 1 sampai 100 file untuk dibagikan."},400);
+    const durations={"1h":3600,"6h":21600,"24h":86400,"7d":604800,"30d":2592000};
+    const seconds=durations[String(body?.duration||"24h")];if(!seconds)return reply({error:"Masa berlaku link tidak valid."},400);
+    const placeholders=ids.map(()=>"?").join(",");
+    const found=await env.DB.prepare("SELECT id,original_filename,file_size FROM project_files WHERE id IN ("+placeholders+")").bind(...ids).all();
+    const rows=found.results||[];if(rows.length!==ids.length)return reply({error:"Satu atau beberapa file tidak ditemukan."},404);
+    const oversized=rows.filter(x=>Number(x.file_size)>MAX_FILE);if(oversized.length)return reply({error:"Semua file yang dibagikan harus maksimal 20 MiB. File terlalu besar: "+oversized.map(x=>x.original_filename).join(", ")},413);
+    const tokenBytes=crypto.getRandomValues(new Uint8Array(32));const shareToken=b64(tokenBytes);const tokenHash=await hashShareToken(shareToken);
+    const expiresAt=new Date(Date.now()+seconds*1000).toISOString();
+    const inserted=await env.DB.prepare("INSERT INTO project_share_links(token_hash,expires_at) VALUES(?,?)").bind(tokenHash,expiresAt).run();
+    const shareId=Number(inserted.meta?.last_row_id);if(!shareId)return reply({error:"Gagal membuat link berbagi."},500);
+    for(const id of ids)await env.DB.prepare("INSERT INTO project_share_link_files(share_id,file_id) VALUES(?,?)").bind(shareId,id).run();
+    return reply({ok:true,id:shareId,share_url:"https://hendriseptian.github.io/personal-storage/share.html?t="+shareToken,expires_at:expiresAt,file_count:ids.length});
+  }
+  if(m==="GET"&&u.pathname==="/api/share-links"){
+    const result=await env.DB.prepare("SELECT s.id,s.expires_at,s.created_at,s.revoked_at,COUNT(f.file_id) AS file_count FROM project_share_links s LEFT JOIN project_share_link_files f ON f.share_id=s.id GROUP BY s.id ORDER BY s.created_at DESC LIMIT 100").all();
+    return reply({items:result.results||[]});
+  }
+  const revokeShareMatch=u.pathname.match(/^\/api\/share-links\/(\d+)$/);
+  if(m==="DELETE"&&revokeShareMatch){
+    const id=Number(revokeShareMatch[1]);const result=await env.DB.prepare("UPDATE project_share_links SET revoked_at=CURRENT_TIMESTAMP WHERE id=? AND revoked_at IS NULL").bind(id).run();
+    if(!result.meta?.changes)return reply({error:"Link tidak ditemukan atau sudah dicabut."},404);
+    return reply({ok:true,message:"Link berbagi berhasil dicabut."});
+  }
   if (m==="GET" && u.pathname==="/api/telegram-import/inbox") {
     const status=(u.searchParams.get("status")||"pending").slice(0,20);
     const r=await env.DB.prepare(`SELECT id,telegram_chat_id,message_thread_id,telegram_message_id,original_filename,mime_type,file_size,caption,telegram_date,status,imported_file_id,received_at
