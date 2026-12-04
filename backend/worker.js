@@ -108,7 +108,6 @@ async function telegramUpload(env, file, folder) {
   form.append("document", file, cleanName(file.name));
   form.append("caption", ("PERSONAL STORAGE\nFolder: " + (folder || "/")).slice(0,900));
 
-  if (req.method==="POST" && new URL(req.url).pathname==="/api/telegram-import/webhook") return await telegramImportWebhook(req,env);
   let response;
   try {
     response = await fetch(
@@ -397,6 +396,7 @@ async function api(req, env) {
 }
 export default { async fetch(req,env) {
   const origin=req.headers.get("Origin")||"", allowed=allowedOrigin(env);
+  if (req.method==="POST" && new URL(req.url).pathname==="/api/telegram-import/webhook") return await telegramImportWebhook(req,env);
   if(req.method==="OPTIONS") return origin===allowed?new Response(null,{status:204,headers:cors(origin,env)}):new Response(null,{status:403});
   if(origin && origin!==allowed) return reply({error:"Origin not allowed"},403);
   let response;
