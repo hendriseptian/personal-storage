@@ -5,7 +5,7 @@
  * Variables: ALLOWED_ORIGIN, TELEGRAM_CHAT_ID, TELEGRAM_TOPIC_ID
  * Secrets: VAULT_PASSWORD, SESSION_SECRET, TELEGRAM_BOT_TOKEN
  */
-const VERSION = "1.12.0";
+const VERSION = "1.13.0";
 const MAX_FILE = 20 * 1024 * 1024;
 const SESSION_TTL = 30 * 24 * 60 * 60;
 const STORAGE_TOPICS=Object.freeze({"PROJECT STORAGE":93,"PERSONAL STORAGE":2615,"IPAD STORAGE":2616,"IPHONE STORAGE":2617});
@@ -309,6 +309,90 @@ async function api(req, env) {
     for(const root of Object.keys(STORAGE_TOPICS)) await ensureFolder(env.DB,root);
     const r=await env.DB.prepare("SELECT f.*, (SELECT COUNT(*) FROM project_files p WHERE p.folder_id=f.id) file_count FROM project_folders f ORDER BY folder_path").all();
     return reply({folders:r.results||[]});
+  }
+
+  if(m==="POST"&&u.pathname==="/api/rename"){
+    const body=await req.json().catch(()=>null),kind=String(body?.kind||""),newName=cleanName(body?.new_name||"").trim();
+    if(!newName||newName==="."||newName===".."||newName.length>180)return reply({error:"Nama baru tidak valid (maksimal 180 karakter)."},400);
+    if(kind==="file"){
+      const id=Number(body?.id);if(!Number.isSafeInteger(id)||id<1)return reply({error:"ID file tidak valid."},400);
+      const row=await env.DB.prepare("SELECT id,folder_id,relative_path FROM project_files WHERE id=?").bind(id).first();if(!row)return reply({error:"File tidak ditemukan."},404);
+      const rel=String(row.relative_path||"").replace(/\\/g,"/"),parts=rel.split("/");parts[parts.length-1]=newName;const next=parts.join("/");
+      const dup=await env.DB.prepare("SELECT id FROM project_files WHERE folder_id IS ? AND original_filename=? AND id<>?").bind(row.folder_id,newName,id).first();if(dup)return reply({error:"Nama file sudah digunakan di folder tujuan."},409);
+      await env.DB.prepare("UPDATE project_files SET original_filename=?,relative_path=? WHERE id=?").bind(newName,next,id).run();
+      await env.DB.prepare("UPDATE project_telegram_inbox SET original_filename=? WHERE imported_file_id=?").bind(newName,id).run();
+      return reply({ok:true,message:"Nama file berhasil diperbarui.",id,new_name:newName});
+    }
+    if(kind==="folder"){
+      let path;try{path=cleanPath(body?.path||"");}catch(e){return reply({error:e.message},400);}
+      if(!path||Object.prototype.hasOwnProperty.call(STORAGE_TOPICS,path))return reply({error:"Storage utama tidak dapat diubah namanya."},400);
+      const current=await env.DB.prepare("SELECT * FROM project_folders WHERE folder_path=?").bind(path).first();if(!current)return reply({error:"Folder tidak ditemukan."},404);
+      const parentPath=path.split("/").slice(0,-1).join("/"),nextPath=cleanPath([parentPath,newName].filter(Boolean).join("/"));
+      const exists=await env.DB.prepare("SELECT id FROM project_folders WHERE folder_path=? AND id<>?").bind(nextPath,current.id).first();if(exists)return reply({error:"Folder dengan nama tersebut sudah ada."},409);
+      const descendants=await env.DB.prepare("SELECT id,folder_path,folder_name,parent_id FROM project_folders WHERE folder_path=? OR folder_path LIKE ? ORDER BY LENGTH(folder_path)").bind(path,path+"/%").all();
+      const rows=descendants.results||[];
+      for(const item of rows){const suffix=item.folder_path===path?"":item.folder_path.slice(path.length);const updated=nextPath+suffix;const parent=updated.split("/").slice(0,-1).join("/");const parentRow=parent?await env.DB.prepare("SELECT id FROM project_folders WHERE folder_path=?").bind(parent===path?nextPath:parent).first():null;await env.DB.prepare("UPDATE project_folders SET folder_path=?,folder_name=?,parent_id=? WHERE id=?").bind(updated,item.id===current.id?newName:item.folder_name,item.id===current.id?current.parent_id:(parentRow?.id??item.parent_id),item.id).run();}
+      return reply({ok:true,message:"Nama folder dan seluruh struktur di dalamnya berhasil diperbarui.",path:nextPath});
+    }
+    return reply({error:"Jenis rename tidak valid."},400);
+  }
+  if(m==="POST"&&u.pathname==="/api/move"){
+    const body=await req.json().catch(()=>null),kind=String(body?.kind||"");
+    let target;try{target=cleanPath(body?.target_folder||"");}catch(e){return reply({error:e.message},400);}
+    const targetRoot=storageRoot(target),targetTopic=topicForFolder(target);
+    await ensureFolder(env.DB,target);
+    let files=[],folderRows=[],sourcePath="",newFolderPath="";
+    if(kind==="file"){
+      const ids=[...new Set((Array.isArray(body?.ids)?body.ids:[body?.id]).map(Number).filter(x=>Number.isSafeInteger(x)&&x>0))];
+      if(!ids.length||ids.length>100)return reply({error:"Pilih 1 sampai 100 file."},400);
+      const found=await env.DB.prepare("SELECT p.*,f.folder_path FROM project_files p LEFT JOIN project_folders f ON f.id=p.folder_id WHERE p.id IN ("+ids.map(()=>"?").join(",")+")").bind(...ids).all();files=found.results||[];
+      if(files.length!==ids.length)return reply({error:"Satu atau beberapa file tidak ditemukan."},404);
+    }else if(kind==="folder"){
+      try{sourcePath=cleanPath(body?.source_path||"");}catch(e){return reply({error:e.message},400);}
+      if(!sourcePath||Object.prototype.hasOwnProperty.call(STORAGE_TOPICS,sourcePath))return reply({error:"Storage utama tidak dapat dipindahkan."},400);
+      if(target===sourcePath||target.startsWith(sourcePath+"/"))return reply({error:"Folder tidak dapat dipindahkan ke dalam dirinya sendiri atau subfoldernya."},400);
+      const source=await env.DB.prepare("SELECT * FROM project_folders WHERE folder_path=?").bind(sourcePath).first();if(!source)return reply({error:"Folder tidak ditemukan."},404);
+      const folderResult=await env.DB.prepare("SELECT * FROM project_folders WHERE folder_path=? OR folder_path LIKE ? ORDER BY LENGTH(folder_path)").bind(sourcePath,sourcePath+"/%").all();folderRows=folderResult.results||[];
+      newFolderPath=cleanPath([target,source.folder_name].filter(Boolean).join("/"));
+      const collision=await env.DB.prepare("SELECT id FROM project_folders WHERE folder_path=?").bind(newFolderPath).first();if(collision)return reply({error:"Folder dengan nama yang sama sudah ada di lokasi tujuan."},409);
+      const folderIds=folderRows.map(x=>x.id);if(folderIds.length){const fr=await env.DB.prepare("SELECT p.*,f.folder_path FROM project_files p JOIN project_folders f ON f.id=p.folder_id WHERE f.id IN ("+folderIds.map(()=>"?").join(",")+")").bind(...folderIds).all();files=fr.results||[];}
+    }else return reply({error:"Jenis move tidak valid."},400);
+    const movingIds=new Set(files.map(x=>Number(x.id)));
+    if(kind==="file"&&files.some(x=>x.folder_path===target))return reply({ok:true,moved:0,message:"File sudah berada di folder tujuan."});
+    const oldRoot=files.length?storageRoot(files[0].folder_path):storageRoot(sourcePath);
+    const cross=oldRoot!==targetRoot;
+    if(cross){
+      const copied=[];
+      for(const row of files){
+        const botToken=row.telegram_bot_source==="import"?env.TELEGRAM_IMPORT_BOT_TOKEN:env.TELEGRAM_BOT_TOKEN;
+        if(!botToken)return reply({error:"Token bot sumber tidak tersedia. Tidak ada file yang dihapus."},503);
+        const response=await fetch("https://api.telegram.org/bot"+botToken+"/copyMessage",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({chat_id:row.telegram_chat_id||env.TELEGRAM_CHAT_ID,from_chat_id:row.telegram_chat_id||env.TELEGRAM_CHAT_ID,message_id:Number(row.telegram_message_id),message_thread_id:targetTopic})});
+        const data=await response.json().catch(()=>null);
+        if(!response.ok||!data?.ok||!data.result?.message_id){return reply({error:"Move dibatalkan pada file "+row.original_filename+". Telegram: "+(data?.description||"copyMessage gagal")+". File sumber tetap dipertahankan; "+copied.length+" file sebelumnya sudah tersalin."},502);}
+        copied.push({row,message:data.result});
+      }
+      for(const item of copied){
+        const msg=item.message,doc=msg.document||{},newFileId=doc.file_id||item.row.telegram_file_id,newUnique=doc.file_unique_id||item.row.telegram_file_unique_id;
+        await env.DB.prepare("UPDATE project_files SET telegram_message_id=?,message_thread_id=?,telegram_file_id=?,telegram_file_unique_id=?,telegram_chat_id=? WHERE id=?").bind(msg.message_id,targetTopic,newFileId,newUnique,msg.chat?.id||item.row.telegram_chat_id,item.row.id).run();
+        await env.DB.prepare("UPDATE project_telegram_inbox SET telegram_message_id=?,message_thread_id=?,telegram_file_id=?,telegram_file_unique_id=?,telegram_chat_id=? WHERE imported_file_id=?").bind(msg.message_id,targetTopic,newFileId,newUnique,msg.chat?.id||item.row.telegram_chat_id,item.row.id).run();
+        const botToken=item.row.telegram_bot_source==="import"?env.TELEGRAM_IMPORT_BOT_TOKEN:env.TELEGRAM_BOT_TOKEN;
+        const del=await fetch("https://api.telegram.org/bot"+botToken+"/deleteMessage",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({chat_id:item.row.telegram_chat_id||env.TELEGRAM_CHAT_ID,message_id:Number(item.row.telegram_message_id)})});
+        const dd=await del.json().catch(()=>null);if(!del.ok||!dd?.ok)console.warn("MOVE_SOURCE_CLEANUP_FAILED",item.row.id,dd?.description);
+      }
+    }
+    if(kind==="file"){
+      const destId=await ensureFolder(env.DB,target);
+      for(const row of files)await env.DB.prepare("UPDATE project_files SET folder_id=? WHERE id=?").bind(destId,row.id).run();
+    }else{
+      const parentId=await ensureFolder(env.DB,target);
+      for(const item of folderRows){
+        const suffix=item.folder_path===sourcePath?"":item.folder_path.slice(sourcePath.length);
+        const updated=newFolderPath+suffix,parent=updated.split("/").slice(0,-1).join("/");
+        const parentRow=parent?await env.DB.prepare("SELECT id FROM project_folders WHERE folder_path=?").bind(parent===newFolderPath?target:parent).first():null;
+        await env.DB.prepare("UPDATE project_folders SET folder_path=?,parent_id=? WHERE id=?").bind(updated,item.id===folderRows[0].id?parentId:(parentRow?.id??item.parent_id),item.id).run();
+      }
+    }
+    return reply({ok:true,moved:files.length,path:kind==="folder"?newFolderPath:target,cross_storage:cross,message:cross?"File berhasil dipindahkan ke topic Telegram tujuan.":"Lokasi berhasil diperbarui."});
   }
   if (m==="POST" && u.pathname==="/api/folders") {
     const body=await req.json().catch(()=>null); if (!body?.path) return reply({error:"path is required"},400);
