@@ -256,7 +256,7 @@ main{min-width:0}
    <div class="search-row explorer-file-toolbar">
     <div class="search"><span>⌕</span><input id="searchInput" type="search" placeholder="Search filename or folder..."></div>
     <button class="btn" id="clearSearch" type="button">Clear</button>
-    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn" id="selectAllFiles" type="button">Select all</button><button class="btn primary hidden" id="downloadSelected" type="button">Download selected (0)</button><button class="btn hidden" id="shareSelected" type="button">↗ Share selected</button></div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn" id="selectAllFiles" type="button">Select all</button><button class="btn primary hidden" id="downloadSelected" type="button">Download selected (0)</button><button class="btn hidden" id="shareSelected" type="button">↗ Share selected</button><button class="btn hidden" id="moveSelected" type="button">Move selected (0)</button></div>
     <div class="toolbar-spacer"></div>
     <button class="btn" id="explorerUploadFiles" type="button">＋ Upload files</button>
     <button class="btn" id="explorerUploadFolder" type="button">▣ Upload project</button>
@@ -396,9 +396,27 @@ async function openShareModal(){const rows=selectedShareRows();if(!rows.length)r
 async function createShareLink(){const rows=selectedShareRows();if(!rows.length)return;const btn=$("createShareLink");btn.disabled=true;try{const r=await api("/api/share-links",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({file_ids:rows.map(x=>Number(x.id)),duration:$("shareDuration").value})});$("shareResultUrl").value=r.share_url;$("shareExpiryLabel").textContent="Berlaku sampai "+new Date(r.expires_at).toLocaleString();$("shareResultWrap").classList.remove("hidden");try{await navigator.clipboard.writeText(r.share_url);toast("Share link berhasil dibuat dan disalin.");}catch{toast("Share link berhasil dibuat. Salin link dari kolom di atas.");}$("shareResultUrl").focus();$("shareResultUrl").select();await loadShareLinks();}catch(e){toast(e.message,true);}finally{btn.disabled=false;}}
 const selectedDownloadIds=new Set();
 const DOWNLOAD_LIMIT=20*1024*1024;
+function updateMoveSelection(){const btn=$("moveSelected"),n=selectedDownloadIds.size;btn.textContent="Move selected ("+n+")";btn.classList.toggle("hidden",n===0);btn.disabled=n>100;}
+async function moveSelectedFiles(){
+ const ids=[...selectedDownloadIds].map(Number).filter(Number.isSafeInteger);
+ if(!ids.length)return;
+ if(ids.length>100){toast("Maksimal 100 file untuk sekali pemindahan. Kurangi pilihan terlebih dahulu.",true);return;}
+ const target=await chooseMoveDestination({defaultPath:activeFolder});
+ if(!target)return;
+ const rows=ids.map(id=>window.currentFileRows?.find(f=>Number(f.id)===id)).filter(Boolean);
+ const cross=rows.some(f=>storageRootForPath(f.folder_path)!==storageRootForPath(target));
+ const warning=cross?"\nPemindahan antar-storage akan menyalin pesan ke topic tujuan lalu menghapus pesan sumber di Telegram.":"";
+ if(!confirm("Pindahkan "+ids.length+" file ke:\n"+target+"?"+warning+"\nPastikan tujuan sudah benar."))return;
+ const btn=$("moveSelected");btn.disabled=true;btn.textContent="Moving…";
+ try{
+  const result=await api("/api/move",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({kind:"file",ids,target_folder:target})});
+  selectedDownloadIds.clear();toast(result.message||ids.length+" file berhasil dipindahkan.");await loadDashboard();
+ }catch(e){toast(e.message||"Gagal memindahkan file terpilih.",true);}
+ finally{btn.disabled=false;updateDownloadSelection();}
+}
 function updateDownloadSelection(){
  const n=selectedDownloadIds.size,btn=$("downloadSelected");
- btn.textContent="Download selected ("+n+")";btn.classList.toggle("hidden",n===0);updateShareSelection();
+ btn.textContent="Download selected ("+n+")";btn.classList.toggle("hidden",n===0);updateShareSelection();updateMoveSelection();
  const visible=[...document.querySelectorAll(".file-select")];
  $("selectVisibleFiles").checked=visible.length>0&&visible.every(x=>x.checked);
  $("selectVisibleFiles").indeterminate=visible.some(x=>x.checked)&&!$("selectVisibleFiles").checked;
@@ -450,6 +468,7 @@ async function loadFiles(){
  $("selectVisibleFiles").onchange=()=>{body.querySelectorAll(".file-select:not(:disabled)").forEach(box=>{box.checked=$("selectVisibleFiles").checked;if(box.checked)selectedDownloadIds.add(box.dataset.id);else selectedDownloadIds.delete(box.dataset.id);});updateDownloadSelection();};
  $("selectAllFiles").onclick=()=>{const boxes=[...body.querySelectorAll(".file-select:not(:disabled)")],all=boxes.length&&boxes.every(x=>x.checked);boxes.forEach(box=>{box.checked=!all;if(box.checked)selectedDownloadIds.add(box.dataset.id);else selectedDownloadIds.delete(box.dataset.id);});updateDownloadSelection();};
  $("downloadSelected").onclick=downloadSelectedQueue;
+$("moveSelected").onclick=moveSelectedFiles;
 $("shareSelected").onclick=openShareModal;
 $("shareClose").onclick=()=>$("shareModal").classList.add("hidden");
 $("createShareLink").onclick=createShareLink;
