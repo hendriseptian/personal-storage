@@ -353,7 +353,14 @@ function logout(show=true){token="";localStorage.removeItem("pv_token");sessionS
 $("loginForm").addEventListener("submit",async e=>{e.preventDefault();$("loginSubmit").disabled=true;$("loginError").textContent="Memeriksa password…";try{const r=await fetch(API_BASE+"/api/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:$("passwordInput").value})});const data=await r.json();if(!r.ok)throw new Error(data.error||"Login gagal");token=data.token;localStorage.setItem("pv_token",token);sessionStorage.removeItem("pv_token");$("passwordInput").value="";$("loginError").textContent="";hideLogin();await initialize();}catch(err){$("loginError").textContent=err.message;}finally{$("loginSubmit").disabled=false;}});
 $("logoutBtn").addEventListener("click",()=>logout());
 async function initialize(){try{await loadDashboard();$("connectionStatus").textContent="● Backend connected";$("connectionStatus").classList.add("ok");}catch(e){$("connectionStatus").textContent="● Connection error";$("connectionStatus").classList.remove("ok");toast(e.message,true);}}
-async function loadDashboard(){await loadStats();await loadFolders();await loadFiles();}
+async function loadDashboard(){
+ let statsError=null;
+ try{await loadStats();}catch(e){statsError=e;console.warn("Dashboard statistics unavailable; continuing with folder and file data:",e);}
+ // Folder data must load before files because the file view uses allFolders.
+ await loadFolders();
+ await loadFiles();
+ if(statsError)toast("Folder dan file berhasil dimuat, tetapi statistik belum tersedia: "+(statsError.message||"API stats error"),true);
+}
 async function loadStats(){const s=await api("/api/stats");$("totalFiles").textContent=s.total_files??0;$("totalFolders").textContent=s.total_folders??0;$("storageUsed").textContent=fmtBytes(s.storage_bytes);$("sidebarStorageUsed").textContent=fmtBytes(s.storage_bytes);$("aiProcessed").textContent=s.ai_processed??0;}
 async function loadFolders(){
  const r=await api("/api/folders");allFolders=r.folders||[];
