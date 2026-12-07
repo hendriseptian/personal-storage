@@ -499,14 +499,21 @@ async function loadTelegramInbox(){
  const result=await api("/api/telegram-import/inbox?status=pending");
  const items=result.items||[];
  $("telegramInboxCount").textContent=items.length+" pending";
- body.innerHTML=items.map(item=>'<tr><td><input class="telegram-inbox-check" type="checkbox" data-id="'+Number(item.id)+'"></td><td><strong>'+esc(item.original_filename)+'</strong>'+(item.caption?'<br><span style="color:#7186a4;font-size:10px">'+esc(item.caption)+'</span>':'')+'</td><td>'+esc(item.message_thread_id||"General")+'</td><td>'+fmtBytes(item.file_size)+'</td><td>'+esc(item.telegram_date||item.received_at||"—")+'</td><td><span class="tag">Pending</span></td><td><button class="btn danger telegram-inbox-delete" data-id="'+Number(item.id)+'" type="button">Delete</button></td></tr>').join("")||'<tr><td colspan="7"><div class="empty">Tidak ada file baru di Telegram Import.</div></td></tr>';
+ body.innerHTML=items.map(item=>'<tr><td><input class="telegram-inbox-check" type="checkbox" data-id="'+Number(item.id)+'"></td><td><strong>'+esc(item.original_filename)+'</strong>'+(item.caption?'<br><span style="color:#7186a4;font-size:10px">'+esc(item.caption)+'</span>':'')+'</td><td>'+esc(item.message_thread_id||"General")+'</td><td>'+fmtBytes(item.file_size)+'</td><td>'+esc(item.telegram_date||item.received_at||"—")+'</td><td><span class="tag">Pending</span></td><td style="white-space:nowrap"><button class="btn danger telegram-inbox-delete" data-id="'+Number(item.id)+'" type="button">Delete Telegram</button> <button class="btn telegram-inbox-remove" data-id="'+Number(item.id)+'" type="button">Remove from Storage</button></td></tr>').join("")||'<tr><td colspan="7"><div class="empty">Tidak ada file baru di Telegram Import.</div></td></tr>';
  const update=()=>{const count=body.querySelectorAll(".telegram-inbox-check:checked").length;button.textContent="Import selected ("+count+")";button.disabled=count===0;};
  body.querySelectorAll(".telegram-inbox-delete").forEach(btn=>btn.addEventListener("click",async()=>{
   const id=Number(btn.dataset.id);
-  if(!confirm("HAPUS PERMANEN? Pesan dan file asli akan dihapus dari Telegram serta data terkait di PERSONAL STORAGE. Tindakan ini tidak dapat dibatalkan."))return;
+  if(!confirm("HAPUS DARI TELEGRAM? Pesan asli di grup Telegram dan indeks Personal Storage akan dihapus. Jika Telegram menolak, gunakan Remove from Storage. Tindakan ini tidak dapat dibatalkan."))return;
   btn.disabled=true;btn.textContent="Deleting…";
-  try{const result=await api("/api/telegram-import/inbox/"+id,{method:"DELETE"});toast(result.message||"File berhasil dihapus permanen.");await loadTelegramInbox();await loadFolders();await loadFiles();await loadStats();}
-  catch(e){toast(e.message||"Gagal menghapus file.",true);btn.disabled=false;btn.textContent="Delete";}
+  try{const result=await api("/api/telegram-import/inbox/"+id,{method:"DELETE"});toast(result.message||"Pesan Telegram berhasil dihapus.");await loadTelegramInbox();await loadFolders();await loadFiles();await loadStats();}
+  catch(e){toast(e.message||"Gagal menghapus pesan Telegram.",true);btn.disabled=false;btn.textContent="Delete Telegram";}
+ }));
+ body.querySelectorAll(".telegram-inbox-remove").forEach(btn=>btn.addEventListener("click",async()=>{
+  const id=Number(btn.dataset.id);
+  if(!confirm("REMOVE FROM STORAGE? Hanya catatan Telegram Import dan indeks file di Personal Storage yang dihapus. Pesan/file asli di Telegram TIDAK dihapus dan tetap berada di topic. Tindakan ini tidak dapat dibatalkan."))return;
+  btn.disabled=true;btn.textContent="Removing…";
+  try{const result=await api("/api/telegram-import/inbox/"+id+"/remove",{method:"POST"});toast(result.message||"Catatan dihapus dari Storage. Pesan Telegram tetap ada.");await loadTelegramInbox();await loadFolders();await loadFiles();await loadStats();}
+  catch(e){toast(e.message||"Gagal menghapus catatan dari Storage.",true);btn.disabled=false;btn.textContent="Remove from Storage";}
  }));
  body.querySelectorAll(".telegram-inbox-check").forEach(box=>box.addEventListener("change",update));
  $("selectTelegramVisible").checked=false;
