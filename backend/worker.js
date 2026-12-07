@@ -306,17 +306,20 @@ async function api(req, env) {
     }catch(e){return reply({error:e.message||"Could not save report"},400);}
   }
   if (m==="GET" && u.pathname==="/api/stats") {
-    const [f,d,b,a]=await Promise.all([
-      env.DB.prepare("SELECT COUNT(*) n FROM project_files").first(),
-      env.DB.prepare("SELECT COUNT(*) n FROM project_folders").first(),
-      env.DB.prepare("SELECT COALESCE(SUM(file_size),0) n FROM project_files").first(),
-      env.DB.prepare("SELECT COUNT(*) n FROM project_files WHERE ai_status='classified'").first()
+    // Read project_files once for all file statistics, not three separate scans.
+    const [f,d]=await Promise.all([
+      env.DB.prepare("SELECT COUNT(*) AS total_files, COALESCE(SUM(file_size),0) AS storage_bytes, COALESCE(SUM(CASE WHEN ai_status='classified' THEN 1 ELSE 0 END),0) AS ai_processed FROM project_files").first(),
+      env.DB.prepare("SELECT COUNT(*) AS total_folders FROM project_folders").first()
     ]);
-    return reply({total_files:f.n,total_folders:d.n,storage_bytes:b.n,ai_processed:a.n});
+    return reply({total_files:f.total_files,total_folders:d.total_folders,storage_bytes:f.storage_bytes,ai_processed:f.ai_processed});
   }
   if (m==="GET" && u.pathname==="/api/folders") {
-    for(const root of Object.keys(STORAGE_TOPICS)) await ensureFolder(env.DB,root);
-    const r=await env.DB.prepare("SELECT f.*, (SELECT COUNT(*) FROM project_files p WHERE p.folder_id=f.id) file_count FROM project_folders f ORDER BY folder_path").all();
+    // Storage roots are provisioned when the storage spaces are created.
+    // Do not INSERT/SELECT them on every page load.
+    // Aggregate file counts once instead of running a correlated count per folder.
+    const r=await env.DB.prepare(
+      "SELECT f.*, COALESCE(fc.file_count,0) AS file_count FROM project_folders f LEFT JOIN (SELECT folder_id, COUNT(*) AS file_count FROM project_files WHERE folder_id IS NOT NULL GROUP BY folder_id) fc ON fc.folder_id=f.id ORDER BY f.folder_path"
+    ).all();
     return reply({folders:r.results||[]});
   }
 
