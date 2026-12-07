@@ -218,6 +218,30 @@ main{min-width:0}
 #reportsPanel{min-width:0;grid-column:2!important;grid-row:1!important;width:100%;align-self:start}#reportsPanel .table-wrap{margin-top:10px}#reportsPanel td{vertical-align:top;overflow-wrap:anywhere}#reportsPanel .report-error{color:#ffaaaa;white-space:normal;max-width:460px}#reportsPanel .report-status{display:inline-block;padding:3px 8px;border-radius:20px;background:#45252b;color:#ffb4b4;font-size:10px}
 .brand-mark img{display:block;width:100%;height:100%;object-fit:contain;border-radius:inherit}/* Secure in-app file preview */
 .preview-backdrop{position:fixed;inset:0;z-index:1000;background:rgba(3,8,18,.88);display:flex;align-items:center;justify-content:center;padding:22px}.preview-window{width:min(1100px,96vw);height:min(850px,92vh);background:#101a2a;border:1px solid #34445e;border-radius:14px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 80px #0009}.preview-head{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid #2b3a50}.preview-title{font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.preview-spacer{flex:1}.preview-body{flex:1;min-height:0;background:#080d16;display:flex;align-items:center;justify-content:center}.preview-body iframe{width:100%;height:100%;border:0;background:#fff}.preview-body img{max-width:100%;max-height:100%;object-fit:contain}.preview-hint{color:#a9b8ce;text-align:center;padding:24px}.file-entry{cursor:default}.file-entry:hover{background:#17253a}.file-entry td:first-child{cursor:zoom-in}
+
+/* Photo grid view */
+.view-switch{display:flex;gap:4px}.view-switch .btn.active{background:#24466f;border-color:#397ee8;color:#fff}
+#filesPanel.grid-view .table-wrap{overflow:visible;border:0;background:transparent}
+#filesPanel.grid-view .table-wrap table{display:block;min-width:0;width:100%}
+#filesPanel.grid-view .table-wrap thead{display:none}
+#filesPanel.grid-view .table-wrap tbody{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:10px}
+#filesPanel.grid-view .table-wrap tr.file-entry{position:relative;display:flex;flex-direction:column;min-width:0;overflow:hidden;border:1px solid #303b49;border-radius:8px;background:#111923;cursor:pointer}
+#filesPanel.grid-view .table-wrap tr.file-entry td{display:block;border:0;padding:5px 8px;min-width:0}
+#filesPanel.grid-view .table-wrap tr.file-entry td:first-child{position:absolute;z-index:2;top:6px;left:6px;padding:4px;background:#0b1526cc;border-radius:4px}
+#filesPanel.grid-view .table-wrap tr.file-entry td:nth-child(2){padding:0}
+#filesPanel.grid-view .grid-thumb{display:flex;align-items:center;justify-content:center;width:100%;height:112px;background:#0b1526;overflow:hidden;color:#8294af;font-size:36px}
+#filesPanel.grid-view .grid-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+#filesPanel.grid-view .grid-file-name{display:block;padding:7px 8px 2px;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#e4edf9}
+#filesPanel.grid-view .grid-file-meta{display:block;padding:0 8px 7px;color:#8294af;font-size:10px}
+#filesPanel.grid-view .table-wrap tr.file-entry td:nth-child(3),#filesPanel.grid-view .table-wrap tr.file-entry td:nth-child(5),#filesPanel.grid-view .table-wrap tr.file-entry td:nth-child(6){display:none}
+#filesPanel.grid-view .table-wrap tr.file-entry td:nth-child(4){padding:0 8px 5px;font-size:10px;color:#aab7c7}
+#filesPanel.grid-view .table-wrap tr.file-entry td:nth-child(7){padding:4px 7px 8px;white-space:normal!important;display:flex;gap:4px;flex-wrap:wrap}
+#filesPanel.grid-view .table-wrap tr.file-entry td:nth-child(7) .btn{font-size:10px;padding:5px 7px}
+#filesPanel.grid-view .table-wrap tr.folder-entry{display:flex;align-items:center;gap:8px;padding:10px;border:1px solid #303b49;border-radius:8px;background:#111923;min-width:0}
+#filesPanel.grid-view .table-wrap tr.folder-entry td{display:none}
+#filesPanel.grid-view .table-wrap tr.folder-entry td:nth-child(2){display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#filesPanel.grid-view .table-wrap tr.folder-entry td:nth-child(2):before{content:"📁 ";}
+@media(max-width:600px){#filesPanel.grid-view .table-wrap tbody{grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:7px}#filesPanel.grid-view .grid-thumb{height:96px}}
 </style><link rel="icon" type="image/png" sizes="32x32" href="./favicon.png">
 <link rel="shortcut icon" href="./favicon.png">
 </head>
@@ -256,7 +280,7 @@ main{min-width:0}
    <div class="search-row explorer-file-toolbar">
     <div class="search"><span>⌕</span><input id="searchInput" type="search" placeholder="Search filename or folder..."></div>
     <button class="btn" id="clearSearch" type="button">Clear</button>
-    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn" id="selectAllFiles" type="button">Select all</button><button class="btn primary hidden" id="downloadSelected" type="button">Download selected (0)</button><button class="btn hidden" id="shareSelected" type="button">↗ Share selected</button><button class="btn hidden" id="moveSelected" type="button">Move selected (0)</button></div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><div class="view-switch"><button class="btn active" id="detailViewBtn" type="button">☷ Detail</button><button class="btn" id="gridViewBtn" type="button">▦ Grid</button></div><button class="btn" id="selectAllFiles" type="button">Select all</button><button class="btn primary hidden" id="downloadSelected" type="button">Download selected (0)</button><button class="btn hidden" id="shareSelected" type="button">↗ Share selected</button><button class="btn hidden" id="moveSelected" type="button">Move selected (0)</button></div>
     <div class="toolbar-spacer"></div>
     <button class="btn" id="explorerUploadFiles" type="button">＋ Upload files</button>
     <button class="btn" id="explorerUploadFolder" type="button">▣ Upload project</button>
@@ -476,7 +500,7 @@ async function loadFiles(){
  const body=$("fileTable");let html="";
  window.currentFileRows=rows;selectedDownloadIds.clear();
  childFolders.forEach(f=>{html+='<tr class="folder-entry" data-folder-path="'+esc(f.folder_path)+'"><td></td><td><span class="folder-entry-icon">📁</span>'+esc(f.folder_name)+'</td><td>'+esc(f.folder_path)+'</td><td>—</td><td>—</td><td><span class="tag">Folder</span></td><td style="white-space:nowrap"><button class="btn rename-folder-btn" data-path="'+esc(f.folder_path)+'">Rename</button> <button class="btn move-folder-btn" data-path="'+esc(f.folder_path)+'">Move</button> Open ›</td></tr>';});
- rows.forEach(f=>{const id=Number(f.id),size=Number(f.file_size||0),over=size>DOWNLOAD_LIMIT,openUrl=f.telegram_open_url||"";html+='<tr class="file-entry" data-id="'+id+'" data-name="'+esc(f.original_filename)+'" title="'+(over?'Use Open in Telegram to download this large file':'Double-click to preview PDF or image')+'"><td><input class="file-select" type="checkbox" data-id="'+id+'" '+(over?'disabled title="File exceeds 20 MiB download limit"':'')+'></td><td><strong>'+esc(f.original_filename)+'</strong><br><span style="color:#7186a4;font-size:10px">'+esc(f.relative_path)+'</span></td><td>'+esc(f.folder_path||"Root")+'</td><td>'+fmtBytes(f.file_size)+(over?' <span class="tag" title="Exceeds 20 MiB">Over limit</span>':'')+'</td><td>'+esc(f.uploaded_at||"—")+'</td><td><span class="tag">'+esc(f.status||"stored")+'</span></td><td style="white-space:nowrap">'+(over?(openUrl?'<button class="btn telegram-open-btn" data-url="'+esc(openUrl)+'">Open in Telegram</button>':'<span class="tag">Telegram link unavailable</span>'):'<button class="btn download-btn" data-id="'+id+'">Download</button>')+' <button class="btn rename-file-btn" data-id="'+id+'">Rename</button> <button class="btn move-file-btn" data-id="'+id+'">Move</button> <button class="btn danger delete-btn" data-id="'+id+'">Delete</button></td></tr>';});
+ rows.forEach(f=>{const id=Number(f.id),size=Number(f.file_size||0),over=size>DOWNLOAD_LIMIT,openUrl=f.telegram_open_url||"",ext=(String(f.original_filename||"").split(".").pop()||"").toLowerCase(),isImage=["jpg","jpeg","png","gif","webp","bmp"].includes(ext),thumb=isImage?'<div class="grid-thumb"><img loading="lazy" decoding="async" src="'+API_BASE+'/api/files/'+id+'/preview" alt="" onerror="this.parentElement.textContent=\'🖼️\'"></div>':'<div class="grid-thumb">'+(ext==="pdf"?"📕":"📄")+'</div>';html+='<tr class="file-entry" data-id="'+id+'" data-name="'+esc(f.original_filename)+'" title="'+(over?'Use Open in Telegram to download this large file':'Double-click to preview PDF or image')+'"><td><input class="file-select" type="checkbox" data-id="'+id+'" '+(over?'disabled title="File exceeds 20 MiB download limit"':'')+'></td><td>'+thumb+'<strong class="grid-file-name">'+esc(f.original_filename)+'</strong><span class="grid-file-meta">'+fmtBytes(f.file_size)+' · '+esc(f.status||"stored")+'</span></td><td>'+esc(f.folder_path||"Root")+'</td><td>'+fmtBytes(f.file_size)+(over?' <span class="tag" title="Exceeds 20 MiB">Over limit</span>':'')+'</td><td>'+esc(f.uploaded_at||"—")+'</td><td><span class="tag">'+esc(f.status||"stored")+'</span></td><td style="white-space:nowrap">'+(over?(openUrl?'<button class="btn telegram-open-btn" data-url="'+esc(openUrl)+'">Open</button>':'<span class="tag">Telegram link unavailable</span>'):'<button class="btn download-btn" data-id="'+id+'">Download</button>')+' <button class="btn rename-file-btn" data-id="'+id+'">Rename</button> <button class="btn move-file-btn" data-id="'+id+'">Move</button> <button class="btn danger delete-btn" data-id="'+id+'">Delete</button></td></tr>';});
  body.innerHTML=html||'<tr><td colspan="7"><div class="empty"><div style="font-size:25px">🗂️</div><strong>This folder is empty</strong><br><span>Create a subfolder or upload files here.</span></div></td></tr>';
  updateDownloadSelection();
  body.querySelectorAll(".folder-entry").forEach(row=>row.addEventListener("click",()=>openFolder(row.dataset.folderPath)));
@@ -500,7 +524,10 @@ $("refreshShareLinks").onclick=loadShareLinks;
 $("copyShareLink").onclick=async()=>{try{await navigator.clipboard.writeText($("shareResultUrl").value);toast("Link berhasil disalin.");}catch{ $("shareResultUrl").select();toast("Pilih dan salin link secara manual.");}};
 
  body.querySelectorAll(".delete-btn").forEach(b=>b.addEventListener("click",()=>deleteFile(b.dataset.id,b)));
- $("fileHeading").textContent=activeFolder||"PERSONAL STORAGE";
+ const filesPanel=$("filesPanel");
+function setFileView(mode){const grid=mode==="grid";filesPanel.classList.toggle("grid-view",grid);$("gridViewBtn").classList.toggle("active",grid);$("detailViewBtn").classList.toggle("active",!grid);localStorage.setItem("pv_file_view",grid?"grid":"detail");}
+$("detailViewBtn").onclick=()=>setFileView("detail");$("gridViewBtn").onclick=()=>setFileView("grid");setFileView(localStorage.getItem("pv_file_view")==="grid"?"grid":"detail");
+$("fileHeading").textContent=activeFolder||"PERSONAL STORAGE";
 }
 async function deleteFile(id,button){
  const row=button.closest("tr");
