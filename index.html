@@ -398,21 +398,45 @@ const selectedDownloadIds=new Set();
 const DOWNLOAD_LIMIT=20*1024*1024;
 function updateMoveSelection(){const btn=$("moveSelected"),n=selectedDownloadIds.size;btn.textContent="Move selected ("+n+")";btn.classList.toggle("hidden",n===0);btn.disabled=n>100;}
 async function moveSelectedFiles(){
- const ids=[...selectedDownloadIds].map(Number).filter(Number.isSafeInteger);
- if(!ids.length)return;
- if(ids.length>100){toast("Maksimal 100 file untuk sekali pemindahan. Kurangi pilihan terlebih dahulu.",true);return;}
+ const btn=$("moveSelected");
+ const ids=[...selectedDownloadIds].map(Number).filter(id=>Number.isSafeInteger(id)&&id>0);
+ if(!ids.length){toast("Pilih minimal satu file terlebih dahulu.",true);return;}
+ if(ids.length>100){toast("Maksimal 100 file untuk sekali pemindahan.",true);return;}
+ const rows=ids.map(id=>window.currentFileRows?.find(f=>Number(f.id)===id));
+ const missing=ids.filter((id,i)=>!rows[i]);
+ if(missing.length){toast(missing.length+" file pilihan tidak ditemukan pada daftar aktif. Refresh daftar lalu pilih kembali.",true);return;}
+ const roots=[...new Set(rows.map(f=>String(f.folder_path||"").split("/")[0]))];
+ if(roots.length!==1){toast("Pilih file dari satu storage yang sama dalam satu proses Move.",true);return;}
  const target=await chooseMoveDestination({defaultPath:activeFolder});
  if(!target)return;
- const rows=ids.map(id=>window.currentFileRows?.find(f=>Number(f.id)===id)).filter(Boolean);
- const cross=rows.some(f=>storageRootForPath(f.folder_path)!==storageRootForPath(target));
- const warning=cross?"\nPemindahan antar-storage akan menyalin pesan ke topic tujuan lalu menghapus pesan sumber di Telegram.":"";
- if(!confirm("Pindahkan "+ids.length+" file ke:\n"+target+"?"+warning+"\nPastikan tujuan sudah benar."))return;
- const btn=$("moveSelected");btn.disabled=true;btn.textContent="Moving…";
+ const targetRoot=String(target).split("/")[0],cross=roots[0]!==targetRoot;
+ if(rows.every(f=>f.folder_path===target)){toast("Semua file sudah berada di folder tujuan.");return;}
+ const warning=cross?"\\nPemindahan antar-storage memerlukan penyalinan pesan Telegram. Proses dilakukan bertahap agar lebih stabil.":"";
+ if(!confirm("Pindahkan "+ids.length+" file ke:\\n"+target+"?"+warning+"\\nLanjutkan?"))return;
+ btn.disabled=true;const original=btn.textContent;
  try{
-  const result=await api("/api/move",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({kind:"file",ids,target_folder:target})});
-  selectedDownloadIds.clear();toast(result.message||ids.length+" file berhasil dipindahkan.");await loadDashboard();
- }catch(e){toast(e.message||"Gagal memindahkan file terpilih.",true);}
- finally{btn.disabled=false;updateDownloadSelection();}
+  let moved=0;
+  if(!cross){
+   btn.textContent="Moving 0/"+ids.length+"…";
+   const result=await api("/api/move",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({kind:"file",ids,target_folder:target})});
+   moved=Number(result.moved||0);
+  }else{
+   const batchSize=5;
+   for(let i=0;i<ids.length;i+=batchSize){
+    const batch=ids.slice(i,i+batchSize);
+    btn.textContent="Moving "+Math.min(i+batch.length,ids.length)+"/"+ids.length+"…";
+    const result=await api("/api/move",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({kind:"file",ids:batch,target_folder:target})});
+    moved+=Number(result.moved||0);
+    if(i+batchSize<ids.length)await new Promise(resolve=>setTimeout(resolve,1200));
+   }
+  }
+  selectedDownloadIds.clear();
+  toast(moved+" dari "+ids.length+" file berhasil dipindahkan.");
+  await loadDashboard();
+ }catch(e){
+  toast("Move terhenti: "+e.message+" File yang sudah berhasil dipindahkan tetap berada di tujuan. Refresh daftar untuk memeriksa statusnya.",true);
+  await loadDashboard().catch(()=>{});
+ }finally{btn.disabled=false;btn.textContent=original;updateDownloadSelection();}
 }
 function updateDownloadSelection(){
  const n=selectedDownloadIds.size,btn=$("downloadSelected");
