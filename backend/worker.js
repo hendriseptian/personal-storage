@@ -227,6 +227,15 @@ async function api(req, env) {
       FROM project_telegram_inbox WHERE status=? ORDER BY received_at DESC,id DESC LIMIT 300`).bind(status).all();
     return reply({items:r.results||[]});
   }
+  const telegramInboxRemoveMatch=u.pathname.match(/^\/api\/telegram-import\/inbox\/(\d+)\/remove$/);
+  if(m==="POST"&&telegramInboxRemoveMatch){
+    const inboxId=Number(telegramInboxRemoveMatch[1]);
+    const item=await env.DB.prepare("SELECT id,imported_file_id,original_filename,status FROM project_telegram_inbox WHERE id=?").bind(inboxId).first();
+    if(!item)return reply({error:"Telegram inbox item tidak ditemukan."},404);
+    if(item.imported_file_id)await env.DB.prepare("DELETE FROM project_files WHERE id=?").bind(item.imported_file_id).run();
+    await env.DB.prepare("DELETE FROM project_telegram_inbox WHERE id=?").bind(inboxId).run();
+    return reply({ok:true,id:inboxId,filename:item.original_filename,message:"Catatan Telegram Import dan indeks file berhasil dihapus dari Personal Storage. Pesan/file asli di Telegram tetap tersimpan."});
+  }
   const telegramInboxDeleteMatch=u.pathname.match(/^\/api\/telegram-import\/inbox\/(\d+)$/);
   if(m==="DELETE"&&telegramInboxDeleteMatch){
     const inboxId=Number(telegramInboxDeleteMatch[1]);
