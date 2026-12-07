@@ -564,20 +564,23 @@ $("clearReports").addEventListener("click",async()=>{
 let uploadCancelRequested=false;
 $("cancelUpload").addEventListener("click",()=>{if(!$("startUpload").disabled)return;uploadCancelRequested=true;$("cancelUpload").disabled=true;$("cancelUpload").textContent="Stopping…";$("progressLabel").textContent="Stopping after current file…";});
 $("startUpload").addEventListener("click",async()=>{if(!selectedFiles.length)return;const btn=$("startUpload"),files=[...selectedFiles];const total=files.length,totalBytes=files.reduce((n,f)=>n+f.size,0);let ok=0,fail=0,skipped=0,doneBytes=0,completed=0;const retryQueue=[];uploadCancelRequested=false;$("uploadProgress").classList.remove("hidden");$("cancelUpload").classList.remove("hidden");$("cancelUpload").disabled=false;$("cancelUpload").textContent="✕ Cancel upload";btn.disabled=true;$("progressFill").style.width="0%";
+let lastSuccessfulUploadAt=0;
 uploadLoop:for(let i=0;i<files.length;i++){if(uploadCancelRequested)break;const file=files[i];$("progressLabel").textContent="Uploading: "+(file.vaultRelativePath||file.webkitRelativePath||file.name);btn.textContent="Uploading "+(i+1)+"/"+total+"…";
 if(file.size>20*1024*1024){fail++;await logUploadFailure(file,$("targetFolder").value,"Ukuran file "+fmtBytes(file.size)+" melebihi batas maksimum 20 MB.");doneBytes+=file.size;}
-else{const form=new FormData();form.append("file",file,file.name);form.append("folder_path",$("targetFolder").value);form.append("relative_path",file.vaultRelativePath||file.webkitRelativePath||file.name);let uploaded=false,lastError=null;
+else{let uploaded=false,lastError=null;
+if(lastSuccessfulUploadAt){const pacingWait=Math.max(0,3200-(Date.now()-lastSuccessfulUploadAt));for(let ms=pacingWait;ms>0&&!uploadCancelRequested;ms-=250)await new Promise(resolve=>setTimeout(resolve,Math.min(250,ms)));}
 for(let attempt=0;attempt<6&&!uploaded;attempt++){if(uploadCancelRequested)break;
-try{const uploadResult=await api("/api/upload",{method:"POST",body:form});uploaded=true;if(uploadResult.skipped)skipped++;else ok++;doneBytes+=file.size;}
+const form=new FormData();form.append("file",file,file.name);form.append("folder_path",$("targetFolder").value);form.append("relative_path",file.vaultRelativePath||file.webkitRelativePath||file.name);
+try{const uploadResult=await api("/api/upload",{method:"POST",body:form});uploaded=true;if(uploadResult.skipped)skipped++;else ok++;doneBytes+=file.size;lastSuccessfulUploadAt=Date.now();}
 catch(e){lastError=e;const msg=String(e?.message||e);const isNetwork=e instanceof TypeError||/failed to fetch|networkerror|load failed|network request failed/i.test(msg);
 if(uploadCancelRequested)break;
-if(msg.toLowerCase().includes("duplikat")){skipped++;doneBytes+=file.size;uploaded=true;break;}
+if(msg.toLowerCase().includes("duplikat")){skipped++;doneBytes+=file.size;uploaded=true;lastSuccessfulUploadAt=Date.now();break;}
 if(e.retryAfter>0&&attempt<5){const waitSeconds=Math.min(Math.max(e.retryAfter,1),300)+1;$("progressLabel").textContent="Telegram membatasi upload. Mencoba lagi dalam "+waitSeconds+" detik: "+file.name;for(let s=0;s<waitSeconds&&!uploadCancelRequested;s++)await new Promise(resolve=>setTimeout(resolve,1000));continue;}
-if(isNetwork&&attempt<2){const waitSeconds=3*(attempt+1);$("progressLabel").textContent="Koneksi terputus. Mencoba ulang "+(attempt+1)+"/2 dalam "+waitSeconds+" detik: "+file.name;for(let s=0;s<waitSeconds&&!uploadCancelRequested;s++)await new Promise(resolve=>setTimeout(resolve,1000));continue;}
+if(isNetwork&&attempt<5){const waitSeconds=[5,10,20,30,45][attempt]||45;$("progressLabel").textContent="Koneksi terputus. Mencoba ulang "+(attempt+1)+"/5 dalam "+waitSeconds+" detik: "+file.name;for(let s=0;s<waitSeconds&&!uploadCancelRequested;s++)await new Promise(resolve=>setTimeout(resolve,1000));continue;}
 break;}
 }
 if(uploadCancelRequested&&!uploaded)break uploadLoop;
-if(!uploaded&&lastError){fail++;retryQueue.push(file);const msg=(lastError instanceof TypeError||/failed to fetch|networkerror|load failed|network request failed/i.test(String(lastError.message||lastError)))?"Koneksi browser ke Cloudflare Worker terputus (Failed to fetch). File dipertahankan dalam antrean untuk dicoba ulang.":lastError.message;await logUploadFailure(file,$("targetFolder").value,msg);doneBytes+=file.size;toast(file.name+": "+msg,true);}
+if(!uploaded&&lastError){fail++;retryQueue.push(file);const msg=(lastError instanceof TypeError||/failed to fetch|networkerror|load failed|network request failed/i.test(String(lastError.message||lastError)))?"Koneksi browser ke Cloudflare Worker terputus setelah 5 percobaan. File tetap berada dalam antrean untuk dicoba ulang.":lastError.message;await logUploadFailure(file,$("targetFolder").value,msg);doneBytes+=file.size;}
 }
 completed=i+1;const pct=Math.round((completed/total)*100);$("progressFill").style.width=pct+"%";$("progressPercent").textContent=pct+"%";$("progressCounts").textContent=completed+" / "+total+" files · "+ok+" OK · "+skipped+" skipped · "+fail+" failed";$("progressBytes").textContent=fmtBytes(doneBytes)+" / "+fmtBytes(totalBytes);if(uploadCancelRequested)break;
 }
