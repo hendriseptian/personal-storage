@@ -439,9 +439,9 @@ async function loadFiles(){
  updateDownloadSelection();
  body.querySelectorAll(".folder-entry").forEach(row=>row.addEventListener("click",()=>openFolder(row.dataset.folderPath)));
  body.querySelectorAll(".rename-folder-btn").forEach(b=>b.addEventListener("click",async e=>{e.stopPropagation();const path=b.dataset.path,old=path.split("/").pop(),name=prompt("Nama folder baru:",old);if(name===null||!name.trim()||name.trim()===old)return;try{await api("/api/rename",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({kind:"folder",path,new_name:name.trim()})});toast("Folder berhasil di-rename.");await loadDashboard();}catch(err){toast(err.message,true);}}));
- body.querySelectorAll(".move-folder-btn").forEach(b=>b.addEventListener("click",async e=>{e.stopPropagation();const path=b.dataset.path,target=prompt("Masukkan path folder tujuan (contoh: PERSONAL STORAGE/Documents):","PERSONAL STORAGE");if(target===null||!target.trim())return;try{const result=await api("/api/move",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({kind:"folder",source_path:path,target_folder:target.trim()})});toast(result.message+" ("+result.moved+" file).");if(activeFolder===path||activeFolder.startsWith(path+"/"))activeFolder=result.path;await loadDashboard();}catch(err){toast(err.message,true);}}));
+ body.querySelectorAll(".move-folder-btn").forEach(b=>b.addEventListener("click",async e=>{e.stopPropagation();const path=b.dataset.path,parent=path.split("/").slice(0,-1).join("/"),target=await chooseMoveDestination({excludePath:path,defaultPath:parent});if(!target)return;try{const result=await api("/api/move",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({kind:"folder",source_path:path,target_folder:target})});toast(result.message+" ("+result.moved+" file).");if(activeFolder===path||activeFolder.startsWith(path+"/"))activeFolder=result.path;await loadDashboard();}catch(err){toast(err.message,true);}}));
  body.querySelectorAll(".rename-file-btn").forEach(b=>b.addEventListener("click",async e=>{e.stopPropagation();const row=rows.find(x=>String(x.id)===b.dataset.id);if(!row)return;const name=prompt("Nama file baru:",row.original_filename);if(name===null||!name.trim()||name.trim()===row.original_filename)return;try{await api("/api/rename",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({kind:"file",id:Number(row.id),new_name:name.trim()})});toast("Nama file berhasil diperbarui.");await loadFiles();}catch(err){toast(err.message,true);}}));
- body.querySelectorAll(".move-file-btn").forEach(b=>b.addEventListener("click",async e=>{e.stopPropagation();const row=rows.find(x=>String(x.id)===b.dataset.id);if(!row)return;const target=prompt("Masukkan path folder tujuan (contoh: IPHONE STORAGE/Photos):","PERSONAL STORAGE");if(target===null||!target.trim())return;try{const result=await api("/api/move",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({kind:"file",id:Number(row.id),target_folder:target.trim()})});toast(result.message);await loadDashboard();}catch(err){toast(err.message,true);}}));
+ body.querySelectorAll(".move-file-btn").forEach(b=>b.addEventListener("click",async e=>{e.stopPropagation();const row=rows.find(x=>String(x.id)===b.dataset.id);if(!row)return;const target=await chooseMoveDestination({defaultPath:activeFolder});if(!target)return;try{const result=await api("/api/move",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({kind:"file",id:Number(row.id),target_folder:target})});toast(result.message);await loadDashboard();}catch(err){toast(err.message,true);}}));
 
  body.querySelectorAll(".file-entry").forEach(row=>row.addEventListener("dblclick",()=>{const f=rows.find(x=>String(x.id)===row.dataset.id);if(Number(f?.file_size||0)>DOWNLOAD_LIMIT){toast("File lebih dari 20 MiB. Gunakan Open in Telegram.",true);return;}previewFile(row.dataset.id,row.dataset.name);}));
  body.querySelectorAll(".file-select").forEach(box=>box.addEventListener("change",()=>{if(box.checked)selectedDownloadIds.add(box.dataset.id);else selectedDownloadIds.delete(box.dataset.id);updateDownloadSelection();}));
@@ -487,6 +487,27 @@ $("fileInput").addEventListener("change",e=>{const files=Array.from(e.target.fil
 $("folderInput").addEventListener("change",e=>{const files=Array.from(e.target.files||[]);if(!files.length){toast("Browser tidak mengembalikan file dari folder. Gunakan Choose folder untuk mencoba pembacaan folder rekursif.",true);return;}const added=addFiles(files);const roots=[...new Set(files.map(f=>(f.webkitRelativePath||"").split("/")[0]).filter(Boolean))];toast(added.accepted+" file dari "+(roots[0]||"folder")+" dipilih, "+added.skipped+" file .bak dilewati.");});
 $("targetFolder").addEventListener("change",e=>activeFolder=e.target.value);
 const drop=$("dropzone");drop.addEventListener("dragover",e=>{e.preventDefault();drop.style.borderColor="var(--accent)"});drop.addEventListener("dragleave",()=>drop.style.borderColor="#45618a");drop.addEventListener("drop",e=>{e.preventDefault();drop.style.borderColor="#45618a";addFiles(e.dataTransfer.files);});
+async function chooseMoveDestination({excludePath="",defaultPath=""}={}){
+ const excluded=path=>excludePath&&(path===excludePath||path.startsWith(excludePath+"/"));
+ const options=allFolders.filter(f=>!excluded(f.folder_path));
+ const initial=options.some(f=>f.folder_path===defaultPath)?defaultPath:(options.find(f=>["PROJECT STORAGE","PERSONAL STORAGE","IPAD STORAGE","IPHONE STORAGE"].includes(f.folder_path))?.folder_path||options[0]?.folder_path||"");
+ return new Promise(resolve=>{
+  const overlay=document.createElement("div");overlay.style.cssText="position:fixed;inset:0;background:#000b;z-index:10050;display:grid;place-items:center;padding:18px";
+  const panel=document.createElement("div");panel.style.cssText="width:min(520px,100%);background:#111c2c;border:1px solid #34445c;border-radius:12px;padding:20px;box-shadow:0 18px 60px #0009;color:#e8eef8";
+  const title=document.createElement("h3");title.textContent="Move to folder";title.style.cssText="margin:0 0 8px;font-size:17px";
+  const note=document.createElement("p");note.textContent="Pilih folder tujuan dari daftar storage yang tersedia.";note.style.cssText="margin:0 0 14px;color:#91a2bd;font-size:12px";
+  const label=document.createElement("label");label.textContent="Destination folder";label.style.cssText="display:block;margin-bottom:6px;font-size:12px;color:#91a2bd";
+  const select=document.createElement("select");select.style.cssText="width:100%;padding:11px;background:#0d1728;color:#e8eef8;border:1px solid #40516b;border-radius:7px";
+  options.forEach(f=>{const opt=document.createElement("option");opt.value=f.folder_path;opt.textContent=f.folder_path;select.append(opt);});select.value=initial;
+  const actions=document.createElement("div");actions.style.cssText="display:flex;justify-content:flex-end;gap:8px;margin-top:18px";
+  const cancel=document.createElement("button");cancel.className="btn";cancel.textContent="Cancel";
+  const move=document.createElement("button");move.className="btn primary";move.textContent="Move here";move.disabled=!options.length;
+  const finish=value=>{overlay.remove();resolve(value);};
+  cancel.onclick=()=>finish(null);move.onclick=()=>finish(select.value);
+  overlay.addEventListener("click",e=>{if(e.target===overlay)finish(null);});
+  panel.append(title,note,label,select,actions);actions.append(cancel,move);overlay.append(panel);document.body.append(overlay);
+ });
+}
 function populateTelegramFolderSelect(){
  const sel=$("telegramImportFolder"),previous=sel.value,folders=allFolders;
  const defaultPath=activeFolder&&folders.some(f=>f.folder_path===activeFolder)?activeFolder:"PROJECT STORAGE";
