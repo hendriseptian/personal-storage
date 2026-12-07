@@ -219,31 +219,6 @@ main{min-width:0}
 .brand-mark img{display:block;width:100%;height:100%;object-fit:contain;border-radius:inherit}/* Secure in-app file preview */
 .preview-backdrop{position:fixed;inset:0;z-index:1000;background:rgba(3,8,18,.88);display:flex;align-items:center;justify-content:center;padding:22px}.preview-window{width:min(1100px,96vw);height:min(850px,92vh);background:#101a2a;border:1px solid #34445e;border-radius:14px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 80px #0009}.preview-head{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid #2b3a50}.preview-title{font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.preview-spacer{flex:1}.preview-body{flex:1;min-height:0;background:#080d16;display:flex;align-items:center;justify-content:center}.preview-body iframe{width:100%;height:100%;border:0;background:#fff}.preview-body img{max-width:100%;max-height:100%;object-fit:contain}.preview-hint{color:#a9b8ce;text-align:center;padding:24px}.file-entry{cursor:default}.file-entry:hover{background:#17253a}.file-entry td:first-child{cursor:zoom-in}
 
-/* Detail mode: hide the grid-only thumbnail so filename remains clean */
-#filesPanel:not(.grid-view) .grid-thumb{display:none!important}
-/* Photo grid view */
-.view-switch{display:flex;gap:4px}.view-switch .btn.active{background:#24466f;border-color:#397ee8;color:#fff}
-#filesPanel.grid-view .table-wrap{overflow:visible;border:0;background:transparent}
-#filesPanel.grid-view .table-wrap table{display:block;min-width:0;width:100%}
-#filesPanel.grid-view .table-wrap thead{display:none}
-#filesPanel.grid-view .table-wrap tbody{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:10px}
-#filesPanel.grid-view .table-wrap tr.file-entry{position:relative;display:flex;flex-direction:column;min-width:0;overflow:hidden;border:1px solid #303b49;border-radius:8px;background:#111923;cursor:pointer}
-#filesPanel.grid-view .table-wrap tr.file-entry td{display:block;border:0;padding:5px 8px;min-width:0}
-#filesPanel.grid-view .table-wrap tr.file-entry td:first-child{position:absolute;z-index:2;top:6px;left:6px;padding:4px;background:#0b1526cc;border-radius:4px}
-#filesPanel.grid-view .table-wrap tr.file-entry td:nth-child(2){padding:0}
-#filesPanel.grid-view .grid-thumb{display:flex;align-items:center;justify-content:center;width:100%;height:112px;background:#0b1526;overflow:hidden;color:#8294af;font-size:36px}
-#filesPanel.grid-view .grid-thumb img{width:100%;height:100%;object-fit:cover;display:block}
-#filesPanel.grid-view .grid-file-name{display:block;padding:7px 8px 2px;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#e4edf9}
-#filesPanel.grid-view .grid-file-meta{display:block;padding:0 8px 7px;color:#8294af;font-size:10px}
-#filesPanel.grid-view .table-wrap tr.file-entry td:nth-child(3),#filesPanel.grid-view .table-wrap tr.file-entry td:nth-child(5),#filesPanel.grid-view .table-wrap tr.file-entry td:nth-child(6){display:none}
-#filesPanel.grid-view .table-wrap tr.file-entry td:nth-child(4){padding:0 8px 5px;font-size:10px;color:#aab7c7}
-#filesPanel.grid-view .table-wrap tr.file-entry td:nth-child(7){padding:4px 7px 8px;white-space:normal!important;display:flex;gap:4px;flex-wrap:wrap}
-#filesPanel.grid-view .table-wrap tr.file-entry td:nth-child(7) .btn{font-size:10px;padding:5px 7px}
-#filesPanel.grid-view .table-wrap tr.folder-entry{display:flex;align-items:center;gap:8px;padding:10px;border:1px solid #303b49;border-radius:8px;background:#111923;min-width:0}
-#filesPanel.grid-view .table-wrap tr.folder-entry td{display:none}
-#filesPanel.grid-view .table-wrap tr.folder-entry td:nth-child(2){display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#filesPanel.grid-view .table-wrap tr.folder-entry td:nth-child(2):before{content:"📁 ";}
-@media(max-width:600px){#filesPanel.grid-view .table-wrap tbody{grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:7px}#filesPanel.grid-view .grid-thumb{height:96px}}
 </style><link rel="icon" type="image/png" sizes="32x32" href="./favicon.png">
 <link rel="shortcut icon" href="./favicon.png">
 </head>
@@ -282,7 +257,7 @@ main{min-width:0}
    <div class="search-row explorer-file-toolbar">
     <div class="search"><span>⌕</span><input id="searchInput" type="search" placeholder="Search filename or folder..."></div>
     <button class="btn" id="clearSearch" type="button">Clear</button>
-    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><div class="view-switch"><button class="btn active" id="detailViewBtn" type="button">☷ Detail</button><button class="btn" id="gridViewBtn" type="button">▦ Grid</button></div><button class="btn" id="selectAllFiles" type="button">Select all</button><button class="btn primary hidden" id="downloadSelected" type="button">Download selected (0)</button><button class="btn hidden" id="shareSelected" type="button">↗ Share selected</button><button class="btn hidden" id="moveSelected" type="button">Move selected (0)</button></div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn" id="selectAllFiles" type="button">Select all</button><button class="btn primary hidden" id="downloadSelected" type="button">Download selected (0)</button><button class="btn hidden" id="shareSelected" type="button">↗ Share selected</button><button class="btn hidden" id="moveSelected" type="button">Move selected (0)</button></div>
     <div class="toolbar-spacer"></div>
     <button class="btn" id="explorerUploadFiles" type="button">＋ Upload files</button>
     <button class="btn" id="explorerUploadFolder" type="button">▣ Upload project</button>
@@ -528,28 +503,8 @@ async function loadFiles(){
  const body=$("fileTable");let html="";
  window.currentFileRows=rows;selectedDownloadIds.clear();
  childFolders.forEach(f=>{html+='<tr class="folder-entry" data-folder-path="'+esc(f.folder_path)+'"><td></td><td><span class="folder-entry-icon">📁</span>'+esc(f.folder_name)+'</td><td>'+esc(f.folder_path)+'</td><td>—</td><td>—</td><td><span class="tag">Folder</span></td><td style="white-space:nowrap"><button class="btn rename-folder-btn" data-path="'+esc(f.folder_path)+'">Rename</button> <button class="btn move-folder-btn" data-path="'+esc(f.folder_path)+'">Move</button> Open ›</td></tr>';});
- rows.forEach(f=>{const id=Number(f.id),size=Number(f.file_size||0),over=size>DOWNLOAD_LIMIT,openUrl=f.telegram_open_url||"",ext=(String(f.original_filename||"").split(".").pop()||"").toLowerCase(),isImage=["jpg","jpeg","png","gif","webp","bmp"].includes(ext),thumb=isImage?'<div class="grid-thumb" data-thumb-url="'+API_BASE+'/api/files/'+id+'/preview"><span>🖼️</span></div>':'<div class="grid-thumb">'+(ext==="pdf"?"📕":"📄")+'</div>';html+='<tr class="file-entry" data-id="'+id+'" data-name="'+esc(f.original_filename)+'" title="'+(over?'Use Open in Telegram to download this large file':'Double-click to preview PDF or image')+'"><td><input class="file-select" type="checkbox" data-id="'+id+'" '+(over?'disabled title="File exceeds 20 MiB download limit"':'')+'></td><td>'+thumb+'<strong class="grid-file-name">'+esc(f.original_filename)+'</strong><span class="grid-file-meta">'+fmtBytes(f.file_size)+' · '+esc(f.status||"stored")+'</span></td><td>'+esc(f.folder_path||"Root")+'</td><td>'+fmtBytes(f.file_size)+(over?' <span class="tag" title="Exceeds 20 MiB">Over limit</span>':'')+'</td><td>'+esc(f.uploaded_at||"—")+'</td><td><span class="tag">'+esc(f.status||"stored")+'</span></td><td style="white-space:nowrap">'+(over?(openUrl?'<button class="btn telegram-open-btn" data-url="'+esc(openUrl)+'">Open</button>':'<span class="tag">Telegram link unavailable</span>'):'<button class="btn download-btn" data-id="'+id+'">Download</button>')+' <button class="btn rename-file-btn" data-id="'+id+'">Rename</button> <button class="btn move-file-btn" data-id="'+id+'">Move</button> <button class="btn danger delete-btn" data-id="'+id+'">Delete</button></td></tr>';});
+ rows.forEach(f=>{const id=Number(f.id),size=Number(f.file_size||0),over=size>DOWNLOAD_LIMIT,openUrl=f.telegram_open_url||"";html+='<tr class="file-entry" data-id="'+id+'" data-name="'+esc(f.original_filename)+'" title="'+(over?'Use Open in Telegram to download this large file':'Double-click to preview PDF or image')+'"><td><input class="file-select" type="checkbox" data-id="'+id+'" '+(over?'disabled title="File exceeds 20 MiB download limit"':'')+'></td><td>'+thumb+'<strong class="grid-file-name">'+esc(f.original_filename)+'</strong><span class="grid-file-meta">'+fmtBytes(f.file_size)+' · '+esc(f.status||"stored")+'</span></td><td>'+esc(f.folder_path||"Root")+'</td><td>'+fmtBytes(f.file_size)+(over?' <span class="tag" title="Exceeds 20 MiB">Over limit</span>':'')+'</td><td>'+esc(f.uploaded_at||"—")+'</td><td><span class="tag">'+esc(f.status||"stored")+'</span></td><td style="white-space:nowrap">'+(over?(openUrl?'<button class="btn telegram-open-btn" data-url="'+esc(openUrl)+'">Open</button>':'<span class="tag">Telegram link unavailable</span>'):'<button class="btn download-btn" data-id="'+id+'">Download</button>')+' <button class="btn rename-file-btn" data-id="'+id+'">Rename</button> <button class="btn move-file-btn" data-id="'+id+'">Move</button> <button class="btn danger delete-btn" data-id="'+id+'">Delete</button></td></tr>';});
  body.innerHTML=html||'<tr><td colspan="7"><div class="empty"><div style="font-size:25px">🗂️</div><strong>This folder is empty</strong><br><span>Create a subfolder or upload files here.</span></div></td></tr>';
- async function loadGridThumbnails(){
-  if(!$("filesPanel").classList.contains("grid-view"))return;
-  const nodes=[...body.querySelectorAll(".grid-thumb[data-thumb-url]")].filter(n=>!n.dataset.loaded);
-  const load=async node=>{
-   if(node.dataset.loaded)return;node.dataset.loaded="1";
-   try{
-    const res=await fetch(node.dataset.thumbUrl,{headers:{Authorization:"Bearer "+token}});
-    if(!res.ok)throw new Error("HTTP "+res.status);
-    const blob=await res.blob(),url=URL.createObjectURL(blob),img=document.createElement("img");
-    img.loading="lazy";img.decoding="async";img.alt="";img.src=url;
-    img.onerror=()=>{node.textContent="🖼️";URL.revokeObjectURL(url);};node.replaceChildren(img);
-   }catch{node.textContent="🖼️";}
-  };
-  if("IntersectionObserver"in window){
-   const observer=new IntersectionObserver(entries=>{entries.forEach(entry=>{if(entry.isIntersecting){observer.unobserve(entry.target);load(entry.target);}});},{root:$("filesPanel"),rootMargin:"350px"});
-   nodes.forEach(n=>observer.observe(n));
-  }else{for(let i=0;i<nodes.length;i+=3)await Promise.all(nodes.slice(i,i+3).map(load));}
- }
-
- loadGridThumbnails();
  updateDownloadSelection();
  body.querySelectorAll(".folder-entry").forEach(row=>row.addEventListener("click",()=>openFolder(row.dataset.folderPath)));
  body.querySelectorAll(".rename-folder-btn").forEach(b=>b.addEventListener("click",async e=>{e.stopPropagation();const path=b.dataset.path,old=path.split("/").pop(),name=prompt("Nama folder baru:",old);if(name===null||!name.trim()||name.trim()===old)return;try{await api("/api/rename",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({kind:"folder",path,new_name:name.trim()})});toast("Folder berhasil di-rename.");await loadDashboard();}catch(err){toast(err.message,true);}}));
@@ -573,8 +528,7 @@ $("copyShareLink").onclick=async()=>{try{await navigator.clipboard.writeText($("
 
  body.querySelectorAll(".delete-btn").forEach(b=>b.addEventListener("click",()=>deleteFile(b.dataset.id,b)));
  const filesPanel=$("filesPanel");
-function setFileView(mode){const grid=mode==="grid";filesPanel.classList.toggle("grid-view",grid);$("gridViewBtn").classList.toggle("active",grid);$("detailViewBtn").classList.toggle("active",!grid);localStorage.setItem("pv_file_view",grid?"grid":"detail");if(grid)loadGridThumbnails();}
-$("detailViewBtn").onclick=()=>setFileView("detail");$("gridViewBtn").onclick=()=>setFileView("grid");setFileView(localStorage.getItem("pv_file_view")==="grid"?"grid":"detail");
+filesPanel.classList.remove("grid-view");localStorage.removeItem("pv_file_view");
 $("fileHeading").textContent=activeFolder||"PERSONAL STORAGE";
 }
 async function deleteFile(id,button){
