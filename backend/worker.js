@@ -432,19 +432,43 @@ async function api(req, env) {
     const cross=oldRoot!==targetRoot;
     if(cross){
       const copied=[];
-      for(const row of files){
-        const botToken=row.telegram_bot_source==="import"?env.TELEGRAM_IMPORT_BOT_TOKEN:env.TELEGRAM_BOT_TOKEN;
-        if(!botToken)return reply({error:"Token bot sumber tidak tersedia. Tidak ada file yang dihapus."},503);
-        const response=await fetch("https://api.telegram.org/bot"+botToken+"/copyMessage",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({chat_id:row.telegram_chat_id||env.TELEGRAM_CHAT_ID,from_chat_id:row.telegram_chat_id||env.TELEGRAM_CHAT_ID,message_id:Number(row.telegram_message_id),message_thread_id:targetTopic})});
-        const data=await response.json().catch(()=>null);
-        if(!response.ok||!data?.ok||!data.result?.message_id){let rollbackFailures=0;for(const item of copied){const cleanup=await fetch("https://api.telegram.org/bot"+(item.row.telegram_bot_source==="import"?env.TELEGRAM_IMPORT_BOT_TOKEN:env.TELEGRAM_BOT_TOKEN)+"/deleteMessage",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({chat_id:item.message.chat?.id||item.row.telegram_chat_id||env.TELEGRAM_CHAT_ID,message_id:item.message.message_id})});const cleanupData=await cleanup.json().catch(()=>null);if(!cleanup.ok||!cleanupData?.ok)rollbackFailures++;}return reply({error:"Move dibatalkan pada file "+row.original_filename+". Telegram: "+(data?.description||"copyMessage gagal")+". File sumber tidak dihapus."+(rollbackFailures?(" Namun "+rollbackFailures+" salinan sementara gagal dibersihkan."): " Salinan sementara berhasil dibersihkan.")},502);}
-        copied.push({row,message:data.result});
+      const botFor=row=>row.telegram_bot_source==="import"?env.TELEGRAM_IMPORT_BOT_TOKEN:env.TELEGRAM_BOT_TOKEN;
+      if(files.some(row=>!botFor(row)))return reply({error:"Token bot sumber tidak tersedia. Tidak ada file yang dihapus."},503);
+      // Copy a small number of Telegram messages concurrently. This is much faster
+      // than one-by-one copying while keeping Worker and Telegram load controlled.
+      const batchSize=3;
+      for(let i=0;i<files.length;i+=batchSize){
+        const batch=files.slice(i,i+batchSize);
+        const results=await Promise.all(batch.map(async row=>{
+          try{
+            const botToken=botFor(row);
+            const response=await fetch("https://api.telegram.org/bot"+botToken+"/copyMessage",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({chat_id:row.telegram_chat_id||env.TELEGRAM_CHAT_ID,from_chat_id:row.telegram_chat_id||env.TELEGRAM_CHAT_ID,message_id:Number(row.telegram_message_id),message_thread_id:targetTopic})});
+            const data=await response.json().catch(()=>null);
+            return {row,data,ok:!!(response.ok&&data?.ok&&data.result?.message_id)};
+          }catch(error){return {row,data:{description:error?.message||"Network error"},ok:false};}
+        }));
+        for(const result of results)if(result.ok)copied.push({row:result.row,message:result.data.result});
+        const failed=results.find(result=>!result.ok);
+        if(failed){
+          const cleanupResults=await Promise.all(copied.map(async item=>{
+            try{
+              const response=await fetch("https://api.telegram.org/bot"+botFor(item.row)+"/deleteMessage",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({chat_id:item.message.chat?.id||item.row.telegram_chat_id||env.TELEGRAM_CHAT_ID,message_id:item.message.message_id})});
+              const data=await response.json().catch(()=>null);return !!(response.ok&&data?.ok);
+            }catch{return false;}
+          }));
+          const rollbackFailures=cleanupResults.filter(ok=>!ok).length;
+          return reply({error:"Move dibatalkan pada file "+failed.row.original_filename+". Telegram: "+(failed.data?.description||"copyMessage gagal")+". File sumber tidak dihapus."+(rollbackFailures?(" Namun "+rollbackFailures+" salinan sementara gagal dibersihkan."): " Salinan sementara berhasil dibersihkan.")},502);
+        }
       }
+      // Only update metadata after every Telegram copy has succeeded.
       for(const item of copied){
         const msg=item.message,doc=msg.document||{},newFileId=doc.file_id||item.row.telegram_file_id,newUnique=doc.file_unique_id||item.row.telegram_file_unique_id;
         await env.DB.prepare("UPDATE project_files SET telegram_message_id=?,message_thread_id=?,telegram_file_id=?,telegram_file_unique_id=?,telegram_chat_id=? WHERE id=?").bind(msg.message_id,targetTopic,newFileId,newUnique,msg.chat?.id||item.row.telegram_chat_id,item.row.id).run();
         await env.DB.prepare("UPDATE project_telegram_inbox SET telegram_message_id=?,message_thread_id=?,telegram_file_id=?,telegram_file_unique_id=?,telegram_chat_id=? WHERE imported_file_id=?").bind(msg.message_id,targetTopic,newFileId,newUnique,msg.chat?.id||item.row.telegram_chat_id,item.row.id).run();
-        const botToken=item.row.telegram_bot_source==="import"?env.TELEGRAM_IMPORT_BOT_TOKEN:env.TELEGRAM_BOT_TOKEN;
+      }
+      // Remove source Telegram messages only after all copies and metadata updates succeeded.
+      for(const item of copied){
+        const botToken=botFor(item.row);
         const del=await fetch("https://api.telegram.org/bot"+botToken+"/deleteMessage",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({chat_id:item.row.telegram_chat_id||env.TELEGRAM_CHAT_ID,message_id:Number(item.row.telegram_message_id)})});
         const dd=await del.json().catch(()=>null);if(!del.ok||!dd?.ok)console.warn("MOVE_SOURCE_CLEANUP_FAILED",item.row.id,dd?.description);
       }
