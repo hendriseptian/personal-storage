@@ -380,33 +380,60 @@ async function loadDashboard(){
  if(statsError)toast("Folder dan file berhasil dimuat, tetapi statistik belum tersedia: "+(statsError.message||"API stats error"),true);
 }
 async function loadStats(){const s=await api("/api/stats");$("totalFiles").textContent=s.total_files??0;$("totalFolders").textContent=s.total_folders??0;$("storageUsed").textContent=fmtBytes(s.storage_bytes);$("sidebarStorageUsed").textContent=fmtBytes(s.storage_bytes);$("aiProcessed").textContent=s.ai_processed??0;}
-async function loadFolders(){
- const r=await api("/api/folders");allFolders=r.folders||[];
- const grid=$("folderGrid");grid.innerHTML="";
+function renderFolderTree(){
+ const grid=$("folderGrid");if(!grid)return;
+ grid.innerHTML="";
  const roots=["PROJECT STORAGE","PERSONAL STORAGE","IPAD STORAGE","IPHONE STORAGE"],rootSet=new Set(roots);
  const rootPath=roots.find(x=>allFolders.some(f=>f.folder_path===x))||"PROJECT STORAGE";
  if(!activeFolder||!allFolders.some(f=>f.folder_path===activeFolder)){activeFolder=rootPath;expandedFolders.add(rootPath);}
- const childrenOf=parent=>allFolders.filter(f=>{const p=String(f.folder_path||"").split("/");return p.length===(parent?parent.split("/").length+1:1)&&p.slice(0,-1).join("/")===parent;});
+ const childrenByParent=new Map(),folderByPath=new Map();
+ for(const f of allFolders){
+  const path=String(f.folder_path||"");if(!path)continue;
+  folderByPath.set(path,f);
+  const cut=path.lastIndexOf("/"),parent=cut<0?"":path.slice(0,cut);
+  if(!childrenByParent.has(parent))childrenByParent.set(parent,[]);
+  childrenByParent.get(parent).push(f);
+ }
  const heading=document.createElement("div");heading.className="year-tree-heading";heading.textContent="STORAGE SPACES";grid.append(heading);
- const renderBranch=(parent,depth=0)=>{childrenOf(parent).forEach(f=>{
-  const path=f.folder_path,children=childrenOf(path),hasChildren=children.length>0,isRoot=rootSet.has(path),isYear=/^(19|20)\d{2}$/.test(f.folder_name);
+ const icons={"PROJECT STORAGE":"📁","PERSONAL STORAGE":"🔐","IPAD STORAGE":"📱","IPHONE STORAGE":"📲"};
+ const stack=(childrenByParent.get("")||[]).map(f=>({f,depth:0})).reverse();
+ while(stack.length){
+  const {f,depth}=stack.pop(),path=f.folder_path,children=childrenByParent.get(path)||[],hasChildren=children.length>0;
+  const isRoot=rootSet.has(path),isYear=/^(19|20)\d{2}$/.test(f.folder_name);
   const row=document.createElement("div");row.className="tree-node "+(isYear?"year-node":"project-node")+(activeFolder===path?" active":"");row.style.paddingLeft=(5+depth*15)+"px";
-  const toggle=document.createElement("button");toggle.className="tree-toggle"+(hasChildren?"":" spacer");toggle.type="button";toggle.textContent=hasChildren?(expandedFolders.has(path)?"▾":"▸"):"·";toggle.title=hasChildren?"Expand/collapse":"No subfolders";toggle.addEventListener("click",e=>{e.stopPropagation();if(!hasChildren)return;if(expandedFolders.has(path))expandedFolders.delete(path);else expandedFolders.add(path);loadFolders();});
-  const icons={"PROJECT STORAGE":"📁","PERSONAL STORAGE":"🔐","IPAD STORAGE":"📱","IPHONE STORAGE":"📲"};
+  const toggle=document.createElement("button");toggle.className="tree-toggle"+(hasChildren?"":" spacer");toggle.type="button";toggle.textContent=hasChildren?(expandedFolders.has(path)?"▾":"▸"):"·";toggle.title=hasChildren?"Expand/collapse":"No subfolders";
+  toggle.addEventListener("click",e=>{e.stopPropagation();if(!hasChildren)return;if(expandedFolders.has(path))expandedFolders.delete(path);else expandedFolders.add(path);renderFolderTree();});
   const label=document.createElement("button");label.className="tree-label";label.type="button";label.innerHTML='<span>'+(isRoot?icons[path]:(isYear?"🗓️":depth===0?"📁":"📂"))+'</span><span>'+esc(f.folder_name)+'</span>';label.title=path;label.addEventListener("click",()=>openFolder(path));
   const count=document.createElement("span");count.className="tree-count";count.textContent=String(f.file_count||0);
   const del=document.createElement("button");del.className="tree-delete";del.type="button";del.textContent="×";del.title=isRoot?"Storage utama tidak dapat dihapus":"Delete folder and all contents";if(isRoot)del.style.visibility="hidden";else del.addEventListener("click",e=>{e.stopPropagation();deleteFolder(path);});
-  row.append(toggle,label,count,del);grid.append(row);if(hasChildren&&expandedFolders.has(path))renderBranch(path,depth+1);
- });};
- renderBranch("");
+  row.append(toggle,label,count,del);grid.append(row);
+  if(hasChildren&&expandedFolders.has(path)){const kids=children.slice().reverse();for(const child of kids)stack.push({f:child,depth:depth+1});}
+ }
  if(!allFolders.length)grid.innerHTML='<div class="empty">No folders yet. Create a year folder or upload a project.</div>';
  const sel=$("targetFolder"),current=sel.value;
- sel.innerHTML='<option value="">Root folder</option>'+allFolders.map(f=>'<option value="'+esc(f.folder_path)+'">'+esc(f.folder_path)+'</option>').join("");
+ if(!sel.dataset.optionsReady||sel.options.length!==allFolders.length+1){
+  sel.innerHTML='<option value="">Root folder</option>'+allFolders.map(f=>'<option value="'+esc(f.folder_path)+'">'+esc(f.folder_path)+'</option>').join("");
+  sel.dataset.optionsReady="1";
+ }
  if([...sel.options].some(o=>o.value===current))sel.value=current;else if(activeFolder)sel.value=activeFolder;
  renderExplorerBreadcrumb();
 }
+async function loadFolders(){
+ const r=await api("/api/folders");allFolders=r.folders||[];
+ renderFolderTree();
+}
 function renderExplorerBreadcrumb(){const box=$("explorerBreadcrumb");if(!box)return;const parts=activeFolder?activeFolder.split("/"):[];box.innerHTML='<button type="button" data-path="">PERSONAL STORAGE</button>'+parts.map((part,i)=>'<span>›</span><button type="button" data-path="'+esc(parts.slice(0,i+1).join("/"))+'">'+esc(part)+'</button>').join("");box.querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>openFolder(b.dataset.path||"")));}
-function openFolder(path,options={}){path=String(path||"").replace(/^\/+|\/+$/g,"");const push=options.push!==false;if(push){const hash=path?"#folder="+encodeURIComponent(path):"";history.pushState({pvFolder:path},"",location.pathname+location.search+hash);}activeFolder=path;let p="";for(const part of path.split("/").slice(0,-1)){p=p?p+"/"+part:part;expandedFolders.add(p);}loadFolders().then(()=>{renderExplorerBreadcrumb();$("targetFolder").value=path;$("fileHeading").textContent=path||"PERSONAL STORAGE";$("crumbView").textContent=path||"PERSONAL STORAGE";$("pageTitle").textContent=path||"PERSONAL STORAGE";$("pageSub").textContent="Folder contents · create subfolders, upload files, or delete items.";return loadFiles();}).catch(e=>toast(e.message,true));}
+let folderNavigationToken=0;
+function openFolder(path,options={}){
+ path=String(path||"").replace(/^\/+|\/+$/g,"");
+ const push=options.push!==false;
+ if(push){const hash=path?"#folder="+encodeURIComponent(path):"";history.pushState({pvFolder:path},"",location.pathname+location.search+hash);}
+ activeFolder=path;const token=++folderNavigationToken;
+ let p="";for(const part of path.split("/").slice(0,-1)){p=p?p+"/"+part:part;expandedFolders.add(p);}
+ renderFolderTree();renderExplorerBreadcrumb();
+ $("targetFolder").value=path;$("fileHeading").textContent=path||"PERSONAL STORAGE";$("crumbView").textContent=path||"PERSONAL STORAGE";$("pageTitle").textContent=path||"PERSONAL STORAGE";$("pageSub").textContent="Folder contents · create subfolders, upload files, or delete items.";
+ loadFiles().catch(e=>{if(token===folderNavigationToken)toast(e.message,true);});
+}
 window.addEventListener("popstate",async event=>{
  let path=event.state&&typeof event.state.pvFolder==="string"?event.state.pvFolder:"";
  if(!path){const match=location.hash.match(/(?:^#|&)folder=([^&]*)/);if(match){try{path=decodeURIComponent(match[1]);}catch{path="";}}}
@@ -538,8 +565,8 @@ async function downloadSelectedQueue(){
 let fileSortKey="name",fileSortDirection="asc";
 function sortFileRows(rows){const getExt=name=>{const n=String(name||"").toLowerCase();const i=n.lastIndexOf(".");return i>0?n.slice(i+1):"";};return [...rows].sort((a,b)=>{let cmp=0;if(fileSortKey==="date"){cmp=String(a.uploaded_at||"").localeCompare(String(b.uploaded_at||""));}else if(fileSortKey==="size"){cmp=Number(a.file_size||0)-Number(b.file_size||0);}else if(fileSortKey==="type"){cmp=getExt(a.original_filename).localeCompare(getExt(b.original_filename))||String(a.original_filename||"").localeCompare(String(b.original_filename||""),undefined,{numeric:true,sensitivity:"base"});}else{cmp=String(a.original_filename||"").localeCompare(String(b.original_filename||""),undefined,{numeric:true,sensitivity:"base"});}return fileSortDirection==="asc"?cmp:-cmp;});}
 async function loadFiles(){
- const q=$("searchInput").value.trim(),params=new URLSearchParams();if(q)params.set("q",q);if(activeFolder)params.set("folder",activeFolder);
- const r=await api("/api/files?"+params.toString()),rows=sortFileRows(r.files||[]);
+ const requestedFolder=activeFolder,q=$("searchInput").value.trim(),params=new URLSearchParams();if(q)params.set("q",q);if(requestedFolder)params.set("folder",requestedFolder);
+ const r=await api("/api/files?"+params.toString());if(requestedFolder!==activeFolder)return;const rows=sortFileRows(r.files||[]);
  const folderDepth=activeFolder?activeFolder.split("/").length:0;
  const childFolders=allFolders.filter(f=>{const parts=String(f.folder_path||"").split("/");return parts.length===folderDepth+1&&parts.slice(0,-1).join("/")===activeFolder&&(!q||f.folder_name.toLowerCase().includes(q.toLowerCase()));});
  $("fileCountTag").textContent=(childFolders.length+rows.length)+" items";
@@ -606,47 +633,62 @@ const drop=$("dropzone");drop.addEventListener("dragover",e=>{e.preventDefault()
 const filesDrop=$("filesPanel");let filesDragDepth=0;filesDrop.addEventListener("dragenter",e=>{if(!e.dataTransfer||!Array.from(e.dataTransfer.types||[]).includes("Files"))return;e.preventDefault();filesDragDepth++;filesDrop.classList.add("file-drop-active");});filesDrop.addEventListener("dragover",e=>{if(e.dataTransfer&&Array.from(e.dataTransfer.types||[]).includes("Files")){e.preventDefault();e.dataTransfer.dropEffect="copy";filesDrop.classList.add("file-drop-active");}});filesDrop.addEventListener("dragleave",e=>{if(!e.dataTransfer||!Array.from(e.dataTransfer.types||[]).includes("Files"))return;filesDragDepth=Math.max(0,filesDragDepth-1);if(filesDragDepth===0)filesDrop.classList.remove("file-drop-active");});filesDrop.addEventListener("drop",e=>{if(!e.dataTransfer||!Array.from(e.dataTransfer.types||[]).includes("Files"))return;e.preventDefault();e.stopPropagation();filesDragDepth=0;filesDrop.classList.remove("file-drop-active");const files=Array.from(e.dataTransfer.files||[]);if(!files.length){toast("Tidak ada file yang dapat dibaca dari drop.",true);return;}const added=addFiles(files);toast(added.accepted+" file/foto masuk antrean"+(added.skipped?", "+added.skipped+" file .bak dilewati":"")+". "+(window.matchMedia("(max-width:700px)").matches?"Upload dimulai otomatis.":"Klik Start upload untuk memulai."));if(window.matchMedia("(max-width:700px)").matches&&added.accepted){$("startUpload").disabled=false;requestAnimationFrame(()=>$("startUpload").click());}});
 async function chooseMoveDestination({excludePath="",defaultPath=""}={}){
  const excluded=path=>excludePath&&(path===excludePath||path.startsWith(excludePath+"/"));
- const options=allFolders.filter(f=>!excluded(f.folder_path));
- const initial=options.some(f=>f.folder_path===defaultPath)?defaultPath:(options.find(f=>["PROJECT STORAGE","PERSONAL STORAGE","IPAD STORAGE","IPHONE STORAGE"].includes(f.folder_path))?.folder_path||options[0]?.folder_path||"");
+ const options=allFolders.filter(f=>f.folder_path&&!excluded(f.folder_path));
+ const optionPaths=new Set(options.map(f=>f.folder_path));
+ const initial=optionPaths.has(defaultPath)?defaultPath:(["PROJECT STORAGE","PERSONAL STORAGE","IPAD STORAGE","IPHONE STORAGE"].find(p=>optionPaths.has(p))||options[0]?.folder_path||"");
  return new Promise(resolve=>{
-  const overlay=document.createElement("div");overlay.style.cssText="position:fixed;inset:0;background:#000b;z-index:10050;display:grid;place-items:center;padding:18px";
-  const panel=document.createElement("div");panel.style.cssText="width:min(520px,100%);background:#111c2c;border:1px solid #34445c;border-radius:12px;padding:20px;box-shadow:0 18px 60px #0009;color:#e8eef8";
-  const title=document.createElement("h3");title.textContent="Move to folder";title.style.cssText="margin:0 0 8px;font-size:17px";
-  const note=document.createElement("p");note.textContent="Pilih folder tujuan dari daftar storage yang tersedia.";note.style.cssText="margin:0 0 14px;color:#91a2bd;font-size:12px";
-  const label=document.createElement("label");label.textContent="Destination folder";label.style.cssText="display:block;margin-bottom:6px;font-size:12px;color:#91a2bd";
-  const select=document.createElement("select");select.style.cssText="width:100%;padding:11px;background:#0d1728;color:#e8eef8;border:1px solid #40516b;border-radius:7px";
-  const grouped=new Map();
-  options.forEach(f=>{
-   const path=String(f.folder_path||"").trim();
-   if(!path)return;
-   const parts=path.split("/").filter(Boolean),root=parts[0];
-   if(!grouped.has(root))grouped.set(root,[]);
-   grouped.get(root).push({path,parts});
-  });
+  const overlay=document.createElement("div");overlay.className="move-picker-overlay";
+  overlay.style.cssText="position:fixed;inset:0;background:rgba(2,6,14,.78);backdrop-filter:blur(3px);z-index:10050;display:grid;place-items:center;padding:clamp(10px,3vw,24px)";
+  const panel=document.createElement("section");panel.style.cssText="width:min(680px,100%);max-height:min(82vh,760px);display:flex;flex-direction:column;overflow:hidden;background:#111c2c;border:1px solid #34445c;border-radius:14px;box-shadow:0 20px 70px #000b;color:#e8eef8";
+  const head=document.createElement("div");head.style.cssText="padding:18px 20px 12px;border-bottom:1px solid #29384d";
+  const title=document.createElement("h3");title.textContent="Move to folder";title.style.cssText="margin:0 0 5px;font-size:17px";
+  const note=document.createElement("p");note.textContent="Pilih storage, lalu buka folder tujuan. Gunakan pencarian untuk menemukan folder dengan cepat.";note.style.cssText="margin:0;color:#91a2bd;font-size:12px;line-height:1.5";
+  const search=document.createElement("input");search.type="search";search.placeholder="Cari nama folder atau path…";search.style.cssText="box-sizing:border-box;width:calc(100% - 32px);margin:14px 16px 8px;padding:11px 13px;background:#0b1524;color:#e8eef8;border:1px solid #40516b;border-radius:8px;outline:none";
+  const selected=document.createElement("div");selected.style.cssText="margin:0 16px 10px;padding:9px 11px;border-radius:8px;background:#192b43;color:#bcd6ff;font-size:12px;overflow-wrap:anywhere";
+  const list=document.createElement("div");list.style.cssText="overflow:auto;min-height:120px;max-height:calc(82vh - 220px);padding:4px 12px 12px;overscroll-behavior:contain";
+  const foot=document.createElement("div");foot.style.cssText="display:flex;justify-content:flex-end;gap:8px;padding:12px 16px;border-top:1px solid #29384d;background:#111c2c";
+  const cancel=document.createElement("button");cancel.className="btn";cancel.type="button";cancel.textContent="Cancel";
+  const move=document.createElement("button");move.className="btn primary";move.type="button";move.textContent="Move here";move.disabled=!initial;
+  let selectedPath=initial;
+  const finish=value=>{document.removeEventListener("keydown",onKey);overlay.remove();resolve(value);};
+  const onKey=e=>{if(e.key==="Escape")finish(null);};document.addEventListener("keydown",onKey);
+  function rowButton(text,path,depth,hasChildren,expanded,onSelect,onToggle){
+   const row=document.createElement("div");row.style.cssText="display:flex;align-items:center;gap:6px;margin:2px 0;padding-left:"+Math.min(depth,5)*15+"px";
+   const toggle=document.createElement("button");toggle.type="button";toggle.textContent=hasChildren?(expanded?"▾":"▸"):"";toggle.style.cssText="width:25px;min-width:25px;height:32px;border:0;border-radius:6px;background:transparent;color:#9fb6d6;cursor:pointer";
+   if(hasChildren)toggle.addEventListener("click",onToggle);else toggle.disabled=true;
+   const pick=document.createElement("button");pick.type="button";pick.textContent=text;pick.title=path;pick.style.cssText="flex:1;min-width:0;text-align:left;padding:8px 10px;border:1px solid "+(selectedPath===path?"#3979c9":"transparent")+";border-radius:7px;background:"+(selectedPath===path?"#1c3d65":"transparent")+";color:"+(selectedPath===path?"#fff":"#d5e2f5")+";font:500 12px system-ui;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
+   pick.addEventListener("click",onSelect);row.append(toggle,pick);return row;
+  }
   const rootOrder=["PERSONAL STORAGE","PROJECT STORAGE","IPHONE STORAGE","IPAD STORAGE"];
-  const roots=[...grouped.keys()].sort((a,b)=>{
-   const ai=rootOrder.indexOf(a),bi=rootOrder.indexOf(b);
-   if(ai!==-1||bi!==-1)return (ai===-1?99:ai)-(bi===-1?99:bi);
-   return a.localeCompare(b);
-  });
-  roots.forEach(root=>{
-   const group=document.createElement("optgroup");group.label=root;
-   grouped.get(root).sort((a,b)=>a.path.localeCompare(b.path,undefined,{numeric:true,sensitivity:"base"})).forEach(entry=>{
-    const depth=entry.parts.length-1,relative=entry.parts.slice(1).join(" / ");
-    const opt=document.createElement("option");opt.value=entry.path;
-    opt.textContent=depth===0?root:("　".repeat(Math.min(depth,4))+"↳ "+relative);
-    group.append(opt);
-   });
-   select.append(group);
-  });
-  select.value=initial;
-  const actions=document.createElement("div");actions.style.cssText="display:flex;justify-content:flex-end;gap:8px;margin-top:18px";
-  const cancel=document.createElement("button");cancel.className="btn";cancel.textContent="Cancel";
-  const move=document.createElement("button");move.className="btn primary";move.textContent="Move here";move.disabled=!options.length;
-  const finish=value=>{overlay.remove();resolve(value);};
-  cancel.onclick=()=>finish(null);move.onclick=()=>finish(select.value);
+  const children=new Map();
+  for(const f of options){const path=f.folder_path,idx=path.lastIndexOf("/"),parent=idx<0?"":path.slice(0,idx);if(!children.has(parent))children.set(parent,[]);children.get(parent).push(f);}
+  for(const arr of children.values())arr.sort((a,b)=>a.folder_name.localeCompare(b.folder_name,undefined,{numeric:true,sensitivity:"base"}));
+  const expanded=new Set();
+  let ancestor=initial;while(ancestor.includes("/")){ancestor=ancestor.slice(0,ancestor.lastIndexOf("/"));expanded.add(ancestor);}
+  const roots=(children.get("")||[]).slice().sort((a,b)=>{const ai=rootOrder.indexOf(a.folder_path),bi=rootOrder.indexOf(b.folder_path);if(ai!==-1||bi!==-1)return(ai<0?99:ai)-(bi<0?99:bi);return a.folder_name.localeCompare(b.folder_name);});
+  function choose(path){selectedPath=path;selected.textContent="Tujuan: "+path;move.disabled=false;renderList();}
+  function renderList(){
+   list.innerHTML="";const query=search.value.trim().toLowerCase();
+   if(query){
+    const matches=options.filter(f=>f.folder_path.toLowerCase().includes(query)).slice(0,160);
+    if(!matches.length){const empty=document.createElement("p");empty.textContent="Folder tidak ditemukan.";empty.style.cssText="padding:12px;color:#91a2bd;font-size:12px";list.append(empty);return;}
+    const hint=document.createElement("div");hint.textContent=matches.length===160?"Menampilkan 160 hasil pertama. Persempit pencarian.":matches.length+" hasil";hint.style.cssText="padding:5px 8px 9px;color:#91a2bd;font-size:11px";list.append(hint);
+    matches.forEach(f=>{const root=f.folder_path.split("/")[0],rel=f.folder_path.split("/").slice(1).join(" / ");list.append(rowButton((root===f.folder_path?root:root+"  /  "+rel),f.folder_path,0,false,false,()=>choose(f.folder_path),()=>{}));});
+    return;
+   }
+   const stack=roots.slice().reverse().map(f=>({f,depth:0}));
+   while(stack.length){
+    const {f,depth}=stack.pop(),path=f.folder_path,kids=children.get(path)||[],has=kids.length>0,isRoot=depth===0;
+    list.append(rowButton((isRoot?"▰  ":"📁  ")+f.folder_name,path,depth,has,expanded.has(path),()=>choose(path),()=>{if(expanded.has(path))expanded.delete(path);else expanded.add(path);renderList();}));
+    if(has&&expanded.has(path)){for(let i=kids.length-1;i>=0;i--)stack.push({f:kids[i],depth:depth+1});}
+   }
+  }
+  selected.textContent=initial?"Tujuan: "+initial:"Pilih folder tujuan";
+  search.addEventListener("input",renderList);
+  cancel.onclick=()=>finish(null);move.onclick=()=>finish(selectedPath);
   overlay.addEventListener("click",e=>{if(e.target===overlay)finish(null);});
-  panel.append(title,note,label,select,actions);actions.append(cancel,move);overlay.append(panel);document.body.append(overlay);
+  head.append(title,note);foot.append(cancel,move);panel.append(head,search,selected,list,foot);overlay.append(panel);document.body.append(overlay);
+  renderList();search.focus();
  });
 }
 function populateTelegramFolderSelect(){
