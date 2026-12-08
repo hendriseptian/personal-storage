@@ -615,7 +615,31 @@ async function chooseMoveDestination({excludePath="",defaultPath=""}={}){
   const note=document.createElement("p");note.textContent="Pilih folder tujuan dari daftar storage yang tersedia.";note.style.cssText="margin:0 0 14px;color:#91a2bd;font-size:12px";
   const label=document.createElement("label");label.textContent="Destination folder";label.style.cssText="display:block;margin-bottom:6px;font-size:12px;color:#91a2bd";
   const select=document.createElement("select");select.style.cssText="width:100%;padding:11px;background:#0d1728;color:#e8eef8;border:1px solid #40516b;border-radius:7px";
-  options.forEach(f=>{const opt=document.createElement("option");opt.value=f.folder_path;opt.textContent=f.folder_path;select.append(opt);});select.value=initial;
+  const grouped=new Map();
+  options.forEach(f=>{
+   const path=String(f.folder_path||"").trim();
+   if(!path)return;
+   const parts=path.split("/").filter(Boolean),root=parts[0];
+   if(!grouped.has(root))grouped.set(root,[]);
+   grouped.get(root).push({path,parts});
+  });
+  const rootOrder=["PERSONAL STORAGE","PROJECT STORAGE","IPHONE STORAGE","IPAD STORAGE"];
+  const roots=[...grouped.keys()].sort((a,b)=>{
+   const ai=rootOrder.indexOf(a),bi=rootOrder.indexOf(b);
+   if(ai!==-1||bi!==-1)return (ai===-1?99:ai)-(bi===-1?99:bi);
+   return a.localeCompare(b);
+  });
+  roots.forEach(root=>{
+   const group=document.createElement("optgroup");group.label=root;
+   grouped.get(root).sort((a,b)=>a.path.localeCompare(b.path,undefined,{numeric:true,sensitivity:"base"})).forEach(entry=>{
+    const depth=entry.parts.length-1,relative=entry.parts.slice(1).join(" / ");
+    const opt=document.createElement("option");opt.value=entry.path;
+    opt.textContent=depth===0?root:("　".repeat(Math.min(depth,4))+"↳ "+relative);
+    group.append(opt);
+   });
+   select.append(group);
+  });
+  select.value=initial;
   const actions=document.createElement("div");actions.style.cssText="display:flex;justify-content:flex-end;gap:8px;margin-top:18px";
   const cancel=document.createElement("button");cancel.className="btn";cancel.textContent="Cancel";
   const move=document.createElement("button");move.className="btn primary";move.textContent="Move here";move.disabled=!options.length;
