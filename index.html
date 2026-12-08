@@ -253,12 +253,9 @@ main{min-width:0}
 }
 
 
-/* PS_DISABLE_MOBILE_PULL_REFRESH: prevent browser pull-to-refresh while preserving normal page scrolling */
+/* Mobile: keep native page scrolling; custom pull-to-refresh is handled in JS */
 @media(max-width:680px){
- html,body{
-  overscroll-behavior-y:none;
-  -webkit-overflow-scrolling:touch;
- }
+ html,body{overscroll-behavior-y:auto;-webkit-overflow-scrolling:touch}
 }
 </style><link rel="icon" type="image/png" sizes="32x32" href="./favicon.png">
 <link rel="shortcut icon" href="./favicon.png">
@@ -716,41 +713,81 @@ document.querySelectorAll("[data-folder]").forEach(b=>b.addEventListener("click"
 if(token){hideLogin();localStorage.setItem("pv_token",token);sessionStorage.removeItem("pv_token");initialize().catch(e=>{toast("Tidak dapat memulihkan sesi: "+e.message,true);});}else showLogin();
 </script>
 <script>
-/* PS_DISABLE_MOBILE_PULL_REFRESH
-   iOS Safari fallback: block only downward overscroll at the document's top edge.
-   Normal vertical scrolling and scrolling inside nested panels remain available. */
+/* PERSONAL STORAGE mobile pull-to-refresh
+   Intercepts only a downward gesture that starts at the top of the page.
+   It refreshes app data without a full browser reload. */
 (function(){
  if(!window.matchMedia || !window.matchMedia("(max-width:680px)").matches) return;
- var startY=0;
- var tracking=false;
- function canScrollUpFrom(target){
-  var node=target;
-  while(node && node!==document.body && node!==document.documentElement){
-   if(node instanceof Element){
-    var style=window.getComputedStyle(node);
-    var overflow=style.overflowY;
-    if((overflow==="auto" || overflow==="scroll") && node.scrollTop>0) return true;
-   }
-   node=node.parentElement;
+ var startY=0, pullDistance=0, tracking=false, pulling=false, refreshing=false;
+ var threshold=76, maxPull=118, indicator;
+ function getScrollTop(){
+  return Math.max(window.scrollY||0,document.documentElement.scrollTop||0,document.body.scrollTop||0);
+ }
+ function ensureIndicator(){
+  if(indicator) return indicator;
+  indicator=document.createElement("div");
+  indicator.id="ps-pull-refresh-indicator";
+  indicator.setAttribute("role","status");
+  indicator.setAttribute("aria-live","polite");
+  indicator.textContent="↓ Pull to refresh";
+  indicator.style.cssText="position:fixed;z-index:99999;top:env(safe-area-inset-top,0px);left:50%;transform:translate(-50%,-110%);padding:9px 16px;border:1px solid #344968;border-radius:0 0 12px 12px;background:#172943;color:#e8f1ff;font:600 13px/1.3 system-ui,sans-serif;box-shadow:0 5px 18px #0005;opacity:0;transition:opacity .12s ease;pointer-events:none;white-space:nowrap";
+  document.body.appendChild(indicator);
+  return indicator;
+ }
+ function setIndicator(distance,label){
+  var el=ensureIndicator();
+  var progress=Math.min(1,distance/threshold);
+  el.style.transform="translate(-50%,"+Math.min(12,Math.max(-110,(-110+progress*122)))+"%)";
+  el.style.opacity=distance>4?"1":"0";
+  el.textContent=label||(distance>=threshold?"↑ Release to refresh":"↓ Pull to refresh");
+ }
+ async function refreshApp(){
+  if(refreshing)return;
+  refreshing=true;
+  setIndicator(threshold,"⟳ Refreshing Personal Storage…");
+  try{
+   if(typeof loadDashboard==="function") await loadDashboard();
+   var reports=document.getElementById("reportsPanel");
+   if(reports && !reports.classList.contains("hidden") && typeof loadReports==="function") await loadReports();
+   var inbox=document.getElementById("telegramImportPanel");
+   if(inbox && !inbox.classList.contains("hidden") && typeof loadTelegramInbox==="function") await loadTelegramInbox();
+   setIndicator(threshold,"✓ Personal Storage updated");
+  }catch(error){
+   console.error("Pull-to-refresh failed:",error);
+   setIndicator(threshold,"Refresh failed — try again");
   }
-  return false;
+  setTimeout(function(){
+   if(indicator){indicator.style.opacity="0";indicator.style.transform="translate(-50%,-110%)";}
+   refreshing=false;
+  },850);
  }
  window.addEventListener("touchstart",function(event){
-  if(event.touches && event.touches.length===1){
-   startY=event.touches[0].clientY;
-   tracking=true;
-  }else tracking=false;
+  if(refreshing || !event.touches || event.touches.length!==1){tracking=false;return;}
+  startY=event.touches[0].clientY;
+  pullDistance=0;
+  pulling=false;
+  tracking=getScrollTop()<=1;
  },{passive:true});
  window.addEventListener("touchmove",function(event){
-  if(!tracking || !event.touches || event.touches.length!==1) return;
-  var currentY=event.touches[0].clientY;
-  var movingDown=currentY>startY;
-  startY=currentY;
-  if(!movingDown || window.scrollY>0 || canScrollUpFrom(event.target)) return;
-  if(event.cancelable) event.preventDefault();
+  if(!tracking || refreshing || !event.touches || event.touches.length!==1)return;
+  var delta=event.touches[0].clientY-startY;
+  if(delta<=0){if(!pulling)return;pullDistance=0;pulling=false;setIndicator(0);return;}
+  if(getScrollTop()>1){tracking=false;return;}
+  if(delta>8)pulling=true;
+  if(!pulling)return;
+  pullDistance=Math.min(maxPull,delta);
+  if(event.cancelable)event.preventDefault();
+  setIndicator(pullDistance);
  },{passive:false});
- window.addEventListener("touchend",function(){tracking=false;},{passive:true});
- window.addEventListener("touchcancel",function(){tracking=false;},{passive:true});
+ function finishGesture(){
+  if(!tracking)return;
+  tracking=false;
+  if(pulling && pullDistance>=threshold) refreshApp();
+  else setIndicator(0);
+  pulling=false;pullDistance=0;
+ }
+ window.addEventListener("touchend",finishGesture,{passive:true});
+ window.addEventListener("touchcancel",finishGesture,{passive:true});
 })();
 </script>
 </body></html>
