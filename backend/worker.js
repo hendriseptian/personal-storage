@@ -78,19 +78,50 @@ async function telegramImportWebhook(req, env) {
   const update = await req.json().catch(() => null);
   if (!update || !Number.isInteger(Number(update.update_id))) return reply({ok:true,ignored:true});
   const message = update.message || update.channel_post;
-  const doc = message?.document;
-  if (!message || !doc) return reply({ok:true,ignored:true});
-  if (/\.bak$/i.test(String(doc.file_name||""))) return reply({ok:true,ignored:true,reason:"excluded_extension",filename:doc.file_name});
+  if (!message) return reply({ok:true,ignored:true});
 
+  // Telegram sends manually shared media in different Bot API fields:
+  // document (send as file), video/photo (media albums), animation, audio and voice.
+  // Pick the largest photo size so Telegram can later retrieve the best available image.
+  const photoSizes = Array.isArray(message.photo) ? message.photo : [];
+  const photo = photoSizes.length
+    ? photoSizes.reduce((best,item) => Number(item?.file_size||0) >= Number(best?.file_size||0) ? item : best)
+    : null;
+  const media = message.document || message.video || message.animation ||
+    message.audio || message.voice || message.video_note || photo;
+  if (!media?.file_id) return reply({ok:true,ignored:true,reason:"no_supported_media"});
+  
   const chatId = String(message.chat?.id || "");
   if (chatId !== String(env.TELEGRAM_IMPORT_CHAT_ID)) {
     console.warn("Telegram import update ignored: unexpected chat", {chat_id:chatId});
     return reply({ok:true,ignored:true});
   }
 
-  const topicId = Number(message.message_thread_id || 0) || null;
   const messageId = Number(message.message_id || 0);
-  if (!messageId || !doc.file_id) return reply({ok:true,ignored:true});
+  if (!messageId) return reply({ok:true,ignored:true});
+  const topicId = Number(message.message_thread_id || 0) || null;
+  const mimeType = String(media.mime_type ||
+    (message.video ? "video/mp4" :
+     message.animation ? "video/mp4" :
+     message.audio ? "audio/mpeg" :
+     message.voice ? "audio/ogg" :
+     message.video_note ? "video/mp4" :
+     photo ? "image/jpeg" : "application/octet-stream"));
+  const extensionByMime = {
+    "video/quicktime":"mov","video/mp4":"mp4","video/webm":"webm",
+    "image/jpeg":"jpg","image/png":"png","image/webp":"webp",
+    "audio/mpeg":"mp3","audio/ogg":"ogg","audio/mp4":"m4a"
+  };
+  const fallbackExtension = extensionByMime[mimeType.split(";")[0].toLowerCase()] || "bin";
+  const originalName = cleanName(media.file_name ||
+    (message.document ? ("telegram-document-" + messageId) :
+     message.video ? ("telegram-video-" + messageId + "." + fallbackExtension) :
+     message.animation ? ("telegram-animation-" + messageId + "." + fallbackExtension) :
+     message.audio ? ("telegram-audio-" + messageId + "." + fallbackExtension) :
+     message.voice ? ("telegram-voice-" + messageId + "." + fallbackExtension) :
+     message.video_note ? ("telegram-video-note-" + messageId + "." + fallbackExtension) :
+     ("telegram-photo-" + messageId + "." + fallbackExtension)));
+  if (/\.bak$/i.test(originalName)) return reply({ok:true,ignored:true,reason:"excluded_extension",filename:originalName});
 
   try {
     await env.DB.prepare(`INSERT OR IGNORE INTO project_telegram_inbox
@@ -98,20 +129,19 @@ async function telegramImportWebhook(req, env) {
       VALUES(?,?,?,?,?,?,?,?,?,?,?,'pending')`)
       .bind(
         Number(update.update_id), chatId, topicId, messageId,
-        String(doc.file_id), doc.file_unique_id || null,
-        cleanName(doc.file_name || ("telegram-document-" + messageId)),
-        doc.mime_type || "application/octet-stream",
-        Number(doc.file_size || 0), String(message.caption || "").slice(0,1000),
+        String(media.file_id), media.file_unique_id || null,
+        originalName, mimeType,
+        Number(media.file_size || 0), String(message.caption || "").slice(0,1000),
         Number(message.date || 0)
       ).run();
-    return reply({ok:true,received:true});
+    return reply({ok:true,received:true,media_type:message.document?"document":message.video?"video":message.animation?"animation":message.audio?"audio":message.voice?"voice":message.video_note?"video_note":"photo"});
   } catch (e) {
     console.error("TELEGRAM_IMPORT_WEBHOOK_FAILED", {
       message:String(e?.message || e).slice(0,1000),
       update_id:update.update_id,
       message_id:messageId
     });
-    return reply({error:"Could not save Telegram document update"},500);
+    return reply({error:"Could not save Telegram media update"},500);
   }
 }
 
