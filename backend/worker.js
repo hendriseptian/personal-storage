@@ -275,6 +275,17 @@ async function api(req, env) {
     const result=await env.DB.prepare("SELECT s.id,s.expires_at,s.created_at,s.revoked_at,m.display_name,COUNT(f.file_id) AS file_count FROM project_share_links s LEFT JOIN project_share_link_meta m ON m.share_id=s.id LEFT JOIN project_share_link_files f ON f.share_id=s.id GROUP BY s.id ORDER BY s.created_at DESC LIMIT 100").all();
     return reply({items:result.results||[]});
   }
+  const deleteShareHistoryMatch=u.pathname.match(/^\/api\/share-links\/(\d+)\/history$/);
+  if(m==="DELETE"&&deleteShareHistoryMatch){
+    const id=Number(deleteShareHistoryMatch[1]);
+    const share=await env.DB.prepare("SELECT expires_at,revoked_at FROM project_share_links WHERE id=?").bind(id).first();
+    if(!share)return reply({error:"Riwayat share tidak ditemukan."},404);
+    if(!share.revoked_at&&Date.parse(share.expires_at)>Date.now())return reply({error:"Cabut link yang masih aktif sebelum menghapus riwayat."},409);
+    await env.DB.prepare("DELETE FROM project_share_link_files WHERE share_id=?").bind(id).run();
+    await env.DB.prepare("DELETE FROM project_share_link_meta WHERE share_id=?").bind(id).run();
+    await env.DB.prepare("DELETE FROM project_share_links WHERE id=?").bind(id).run();
+    return reply({ok:true,message:"Riwayat share berhasil dihapus."});
+  }
   const revokeShareMatch=u.pathname.match(/^\/api\/share-links\/(\d+)$/);
   if(m==="DELETE"&&revokeShareMatch){
     const id=Number(revokeShareMatch[1]);
