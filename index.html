@@ -349,11 +349,11 @@ const $ = id => document.getElementById(id);
 function formatJakartaDateTime(value,{includeZone=false}={}){
  if(value===null||value===undefined||value==="")return "—";
  let date;
- if(typeof value==="number"||(typeof value==="string"&&/^\\d{10,13}$/.test(value.trim()))){
+ if(typeof value==="number"||(typeof value==="string"&&/^\d{10,13}$/.test(value.trim()))){
   const n=Number(value);date=new Date(n<1e12?n*1000:n);
  }else{
   const raw=String(value).trim();
-  const iso=/Z$|[+-]\\d{2}:?\\d{2}$/.test(raw)?raw:raw.replace(" ","T")+"Z";
+  const iso=/Z$|[+-]\d{2}:?\d{2}$/.test(raw)?raw:raw.replace(" ","T")+"Z";
   date=new Date(iso);
  }
  if(Number.isNaN(date.getTime()))return String(value);
