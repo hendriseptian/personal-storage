@@ -628,7 +628,30 @@ async function chooseMoveDestination({excludePath="",defaultPath=""}={}){
 function populateTelegramFolderSelect(){
  const sel=$("telegramImportFolder"),previous=sel.value,folders=allFolders;
  const defaultPath=activeFolder&&folders.some(f=>f.folder_path===activeFolder)?activeFolder:"PROJECT STORAGE";
- sel.innerHTML=folders.map(f=>'<option value="'+esc(f.folder_path)+'">'+esc(f.folder_path)+'</option>').join("");
+ const groups=new Map();
+ folders.forEach(f=>{
+  const path=String(f.folder_path||"").trim();
+  if(!path)return;
+  const parts=path.split("/").filter(Boolean),root=parts[0];
+  if(!groups.has(root))groups.set(root,[]);
+  groups.get(root).push({path,parts});
+ });
+ const rootOrder=["PERSONAL STORAGE","PROJECT STORAGE","IPHONE STORAGE","IPAD STORAGE"];
+ const roots=[...groups.keys()].sort((a,b)=>{
+  const ai=rootOrder.indexOf(a),bi=rootOrder.indexOf(b);
+  if(ai!==-1||bi!==-1)return (ai===-1?99:ai)-(bi===-1?99:bi);
+  return a.localeCompare(b);
+ });
+ sel.innerHTML=roots.map(root=>{
+  const entries=groups.get(root).sort((a,b)=>a.path.localeCompare(b.path,undefined,{numeric:true,sensitivity:"base"}));
+  const options=entries.map(entry=>{
+   const depth=entry.parts.length-1;
+   const relative=entry.parts.slice(1).join(" / ");
+   const label=depth===0?root:("　".repeat(Math.min(depth,4))+"↳ "+relative);
+   return '<option value="'+esc(entry.path)+'">'+esc(label)+'</option>';
+  }).join("");
+  return '<optgroup label="'+esc(root)+'">'+options+'</optgroup>';
+ }).join("");
  sel.value=folders.some(f=>f.folder_path===previous)?previous:(folders.some(f=>f.folder_path===defaultPath)?defaultPath:"PROJECT STORAGE");
 }
 async function loadTelegramInbox(){
