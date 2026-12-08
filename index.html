@@ -533,7 +533,7 @@ async function loadShareLinks(){
   }));
   box.querySelectorAll(".delete-share").forEach(btn=>btn.addEventListener("click",async()=>{
    if(!confirm("Hapus riwayat share ini secara permanen? Link tersebut tidak dapat digunakan lagi."))return;
-   btn.disabled=true;try{await api("/api/share-links/"+Number(btn.dataset.id)+"?delete=1",{method:"DELETE"});toast("Riwayat share berhasil dihapus.");await loadShareLinks();}catch(e){toast(e.message,true);btn.disabled=false;}
+   btn.disabled=true;try{await api("/api/share-links/"+Number(btn.dataset.id)+"/history",{method:"DELETE"});toast("Riwayat share berhasil dihapus.");await loadShareLinks();}catch(e){toast(e.message,true);btn.disabled=false;}
   }));
  }catch(e){box.innerHTML='<div class="empty">'+esc(e.message)+'</div>';}
 }
