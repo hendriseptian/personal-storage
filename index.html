@@ -667,7 +667,8 @@ async function loadReports(){
  const result=await api("/api/reports");const rows=result.reports||[];
  $("reportCount").textContent=rows.length+" reports";
  const body=$("reportTable");
- body.innerHTML=rows.map(x=>'<tr><td>'+esc(x.created_at||"—")+'</td><td><strong>'+esc(x.relative_path)+'</strong></td><td class="report-error">'+esc(x.error_message)+'</td><td><span class="report-status">Failed</span></td></tr>').join("")||'<tr><td colspan="4"><div class="empty">Belum ada kegagalan upload. Semua file yang gagal akan tercatat di sini.</div></td></tr>';
+ const formatReportTime=value=>{if(!value)return"—";const raw=String(value).trim();const iso=/Z$|[+-]\d{2}:?\d{2}$/.test(raw)?raw:raw.replace(" ","T")+"Z";const date=new Date(iso);if(Number.isNaN(date.getTime()))return raw;const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Jakarta",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}).formatToParts(date);const p=Object.fromEntries(parts.map(part=>[part.type,part.value]));return p.year+"-"+p.month+"-"+p.day+" "+p.hour+":"+p.minute+":"+p.second;};
+ body.innerHTML=rows.map(x=>'<tr><td>'+esc(formatReportTime(x.created_at))+'</td><td><strong>'+esc(x.relative_path)+'</strong></td><td class="report-error">'+esc(x.error_message)+'</td><td><span class="report-status">Failed</span></td></tr>').join("")||'<tr><td colspan="4"><div class="empty">Belum ada kegagalan upload. Semua file yang gagal akan tercatat di sini.</div></td></tr>';
 }
 async function logUploadFailure(file,folder,message){
  try{await api("/api/reports",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({relative_path:file.vaultRelativePath||file.webkitRelativePath||file.name,folder_path:folder||"",error_message:String(message||"Upload failed").slice(0,1500)})});}catch(e){console.error("Could not save upload report",e);}
