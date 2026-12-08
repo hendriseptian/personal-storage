@@ -253,6 +253,8 @@ async function api(req, env) {
 
   if(m==="POST"&&u.pathname==="/api/share-links"){
     const body=await req.json().catch(()=>null);
+    const displayName=String(body?.display_name||"").trim().slice(0,60);
+    if(!displayName)return reply({error:"Nama share wajib diisi (maksimal 60 karakter)."},400);
     const ids=[...new Set((Array.isArray(body?.file_ids)?body.file_ids:[]).map(Number).filter(x=>Number.isSafeInteger(x)&&x>0))];
     if(!ids.length||ids.length>100)return reply({error:"Pilih 1 sampai 100 file untuk dibagikan."},400);
     const durations={"1h":3600,"6h":21600,"24h":86400,"7d":604800,"30d":2592000};
@@ -265,16 +267,27 @@ async function api(req, env) {
     const expiresAt=new Date(Date.now()+seconds*1000).toISOString();
     const inserted=await env.DB.prepare("INSERT INTO project_share_links(token_hash,expires_at) VALUES(?,?)").bind(tokenHash,expiresAt).run();
     const shareId=Number(inserted.meta?.last_row_id);if(!shareId)return reply({error:"Gagal membuat link berbagi."},500);
+    await env.DB.prepare("INSERT INTO project_share_link_meta(share_id,display_name) VALUES(?,?)").bind(shareId,displayName).run();
     for(const id of ids)await env.DB.prepare("INSERT INTO project_share_link_files(share_id,file_id) VALUES(?,?)").bind(shareId,id).run();
     return reply({ok:true,id:shareId,share_url:"https://hendriseptian.github.io/personal-storage/share.html?t="+shareToken,expires_at:expiresAt,file_count:ids.length});
   }
   if(m==="GET"&&u.pathname==="/api/share-links"){
-    const result=await env.DB.prepare("SELECT s.id,s.expires_at,s.created_at,s.revoked_at,COUNT(f.file_id) AS file_count FROM project_share_links s LEFT JOIN project_share_link_files f ON f.share_id=s.id GROUP BY s.id ORDER BY s.created_at DESC LIMIT 100").all();
+    const result=await env.DB.prepare("SELECT s.id,s.expires_at,s.created_at,s.revoked_at,m.display_name,COUNT(f.file_id) AS file_count FROM project_share_links s LEFT JOIN project_share_link_meta m ON m.share_id=s.id LEFT JOIN project_share_link_files f ON f.share_id=s.id GROUP BY s.id ORDER BY s.created_at DESC LIMIT 100").all();
     return reply({items:result.results||[]});
   }
   const revokeShareMatch=u.pathname.match(/^\/api\/share-links\/(\d+)$/);
   if(m==="DELETE"&&revokeShareMatch){
-    const id=Number(revokeShareMatch[1]);const result=await env.DB.prepare("UPDATE project_share_links SET revoked_at=CURRENT_TIMESTAMP WHERE id=? AND revoked_at IS NULL").bind(id).run();
+    const id=Number(revokeShareMatch[1]);
+    if(u.searchParams.get("delete")==="1"){
+      const share=await env.DB.prepare("SELECT expires_at,revoked_at FROM project_share_links WHERE id=?").bind(id).first();
+      if(!share)return reply({error:"Riwayat share tidak ditemukan."},404);
+      if(!share.revoked_at&&Date.parse(share.expires_at)>Date.now())return reply({error:"Cabut link yang masih aktif sebelum menghapus riwayat."},409);
+      await env.DB.prepare("DELETE FROM project_share_link_files WHERE share_id=?").bind(id).run();
+      await env.DB.prepare("DELETE FROM project_share_link_meta WHERE share_id=?").bind(id).run();
+      await env.DB.prepare("DELETE FROM project_share_links WHERE id=?").bind(id).run();
+      return reply({ok:true,message:"Riwayat share berhasil dihapus."});
+    }
+    const result=await env.DB.prepare("UPDATE project_share_links SET revoked_at=CURRENT_TIMESTAMP WHERE id=? AND revoked_at IS NULL").bind(id).run();
     if(!result.meta?.changes)return reply({error:"Link tidak ditemukan atau sudah dicabut."},404);
     return reply({ok:true,message:"Link berbagi berhasil dicabut."});
   }
