@@ -315,7 +315,7 @@ main{min-width:0}
     <div class="panel-head"><h2>Telegram Import Inbox</h2><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="tag" id="telegramInboxCount">0 pending</span><button class="btn" id="refreshTelegramInbox" type="button">Refresh</button></div></div>
     <p class="sub" style="margin:0 0 14px">Pilih foto, video, atau dokumen yang dikirim manual ke topik Telegram, tentukan folder tujuan, lalu import metadata ke Explorer. Setiap item media album akan muncul sebagai pesan tersendiri. File asli tetap berada di Telegram.</p>
     <div style="display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin-bottom:12px">
-     <div style="display:grid;gap:5px;flex:1;min-width:220px"><label for="telegramImportFolder" style="font-size:11px;color:#91a2bd">Destination folder</label><select id="telegramImportFolder" style="background:#0d1728;border:1px solid #303b49;color:#e8eef8;border-radius:6px;padding:10px;width:100%"><option value="PROJECT STORAGE">PROJECT STORAGE</option></select></div>
+     <div style="display:grid;gap:5px;flex:1;min-width:220px"><label for="telegramImportFolderPicker" style="font-size:11px;color:#91a2bd">Destination folder</label><input type="hidden" id="telegramImportFolder" value="PROJECT STORAGE"><button class="btn" id="telegramImportFolderPicker" type="button" style="width:100%;min-height:40px;text-align:left;display:flex;align-items:center;justify-content:space-between;gap:10px"><span id="telegramImportFolderLabel" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">PROJECT STORAGE</span><span aria-hidden="true">⌄</span></button></div>
      <button class="btn primary" id="importTelegramSelected" type="button" disabled>Import selected (0)</button>
     </div>
     <div class="table-wrap"><table style="min-width:760px"><thead><tr><th style="width:36px"><input type="checkbox" id="selectTelegramVisible" title="Select visible pending files"></th><th>File name</th><th>Telegram topic</th><th>Size</th><th>Received</th><th>Status</th><th>Action</th></tr></thead><tbody id="telegramInboxTable"><tr><td colspan="7"><div class="empty">Loading Telegram inbox…</div></td></tr></tbody></table></div>
@@ -692,34 +692,23 @@ async function chooseMoveDestination({excludePath="",defaultPath=""}={}){
  });
 }
 function populateTelegramFolderSelect(){
- const sel=$("telegramImportFolder"),previous=sel.value,folders=allFolders;
+ const field=$("telegramImportFolder"),label=$("telegramImportFolderLabel");
+ const previous=field.value,folders=allFolders;
  const defaultPath=activeFolder&&folders.some(f=>f.folder_path===activeFolder)?activeFolder:"PROJECT STORAGE";
- const groups=new Map();
- folders.forEach(f=>{
-  const path=String(f.folder_path||"").trim();
-  if(!path)return;
-  const parts=path.split("/").filter(Boolean),root=parts[0];
-  if(!groups.has(root))groups.set(root,[]);
-  groups.get(root).push({path,parts});
- });
- const rootOrder=["PERSONAL STORAGE","PROJECT STORAGE","IPHONE STORAGE","IPAD STORAGE"];
- const roots=[...groups.keys()].sort((a,b)=>{
-  const ai=rootOrder.indexOf(a),bi=rootOrder.indexOf(b);
-  if(ai!==-1||bi!==-1)return (ai===-1?99:ai)-(bi===-1?99:bi);
-  return a.localeCompare(b);
- });
- sel.innerHTML=roots.map(root=>{
-  const entries=groups.get(root).sort((a,b)=>a.path.localeCompare(b.path,undefined,{numeric:true,sensitivity:"base"}));
-  const options=entries.map(entry=>{
-   const depth=entry.parts.length-1;
-   const relative=entry.parts.slice(1).join(" / ");
-   const label=depth===0?root:("　".repeat(Math.min(depth,4))+"↳ "+relative);
-   return '<option value="'+esc(entry.path)+'">'+esc(label)+'</option>';
-  }).join("");
-  return '<optgroup label="'+esc(root)+'">'+options+'</optgroup>';
- }).join("");
- sel.value=folders.some(f=>f.folder_path===previous)?previous:(folders.some(f=>f.folder_path===defaultPath)?defaultPath:"PROJECT STORAGE");
+ const selected=folders.some(f=>f.folder_path===previous)?previous:(folders.some(f=>f.folder_path===defaultPath)?defaultPath:"PROJECT STORAGE");
+ field.value=selected;if(label)label.textContent=selected;
+ if(label)$("telegramImportFolderPicker").title=selected;
 }
+$("telegramImportFolderPicker").addEventListener("click",async()=>{
+ try{
+  const current=$("telegramImportFolder").value||"PROJECT STORAGE";
+  const selected=await chooseMoveDestination({defaultPath:current});
+  if(!selected)return;
+  $("telegramImportFolder").value=selected;
+  $("telegramImportFolderLabel").textContent=selected;
+  $("telegramImportFolderPicker").title=selected;
+ }catch(error){toast(error.message||"Tidak dapat membuka pemilih folder.",true);}
+});
 async function loadTelegramInbox(){
  const body=$("telegramInboxTable"),button=$("importTelegramSelected");
  body.innerHTML='<tr><td colspan="7"><div class="empty">Loading Telegram inbox…</div></td></tr>';
