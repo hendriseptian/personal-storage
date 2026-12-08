@@ -269,6 +269,26 @@ main{min-width:0}
 @media(max-width:680px){
  html,body{overscroll-behavior-y:auto;-webkit-overflow-scrolling:touch}
 }
+
+/* Tablet and iPad sidebar: restore independent vertical scrolling.
+   Keep the navigation panel scrollable even when compact-sidebar styles apply. */
+@media (min-width:681px){
+ .app>.sidebar{
+  position:sticky!important;
+  top:0!important;
+  height:100dvh!important;
+  max-height:100dvh!important;
+  min-height:0!important;
+  align-self:stretch!important;
+  overflow-y:auto!important;
+  overflow-x:hidden!important;
+  -webkit-overflow-scrolling:touch;
+  overscroll-behavior-y:contain;
+  touch-action:pan-y;
+  scrollbar-width:thin;
+ }
+ .app>.sidebar>*{flex-shrink:0}
+}
 </style><link rel="icon" type="image/png" sizes="32x32" href="./favicon.png">
 <link rel="shortcut icon" href="./favicon.png">
 </head>
