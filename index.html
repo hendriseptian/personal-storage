@@ -313,13 +313,13 @@ main{min-width:0}
    </section>
    <section id="telegramImportPanel" class="panel hidden" style="grid-column:2;grid-row:1 / span 2;min-width:0">
     <div class="panel-head"><h2>Telegram Import Inbox</h2><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="tag" id="telegramInboxCount">0 pending</span><button class="btn" id="refreshTelegramInbox" type="button">Refresh</button></div></div>
-    <p class="sub" style="margin:0 0 14px">Pilih dokumen yang dikirim manual ke topik Telegram, tentukan folder tujuan, lalu import metadata ke Explorer. File asli tetap berada di Telegram.</p>
+    <p class="sub" style="margin:0 0 14px">Pilih foto, video, atau dokumen yang dikirim manual ke topik Telegram, tentukan folder tujuan, lalu import metadata ke Explorer. Setiap item media album akan muncul sebagai pesan tersendiri. File asli tetap berada di Telegram.</p>
     <div style="display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin-bottom:12px">
      <div style="display:grid;gap:5px;flex:1;min-width:220px"><label for="telegramImportFolder" style="font-size:11px;color:#91a2bd">Destination folder</label><select id="telegramImportFolder" style="background:#0d1728;border:1px solid #303b49;color:#e8eef8;border-radius:6px;padding:10px;width:100%"><option value="PROJECT STORAGE">PROJECT STORAGE</option></select></div>
      <button class="btn primary" id="importTelegramSelected" type="button" disabled>Import selected (0)</button>
     </div>
     <div class="table-wrap"><table style="min-width:760px"><thead><tr><th style="width:36px"><input type="checkbox" id="selectTelegramVisible" title="Select visible pending files"></th><th>File name</th><th>Telegram topic</th><th>Size</th><th>Received</th><th>Status</th><th>Action</th></tr></thead><tbody id="telegramInboxTable"><tr><td colspan="7"><div class="empty">Loading Telegram inbox…</div></td></tr></tbody></table></div>
-    <p class="sub" style="font-size:10px;margin-top:10px">Catatan: hanya pesan dokumen baru setelah webhook aktif yang dapat masuk ke daftar ini.</p>
+    <p class="sub" style="font-size:10px;margin-top:10px">Catatan: hanya pesan foto, video, atau dokumen baru setelah webhook aktif yang dapat masuk ke daftar ini.</p>
    </section>
 
  </div><div class="right-stack">
