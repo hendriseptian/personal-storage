@@ -513,8 +513,10 @@ async function api(req, env) {
     if (!env.TELEGRAM_BOT_TOKEN||!env.TELEGRAM_CHAT_ID) return reply({error:"Telegram config incomplete"},503);
     let form=null, formParseError=null;
     try { form=await req.formData(); } catch(parseError) { formParseError=String(parseError?.message||parseError); }
-    const candidates=form?form.getAll("file"):[];
-    const file=candidates.find(item=>item&&typeof item==="object"&&typeof item.arrayBuffer==="function"&&Number.isFinite(Number(item.size)))||null;
+    const candidates=form?[...form.getAll("file"),...form.getAll("files"),...form.getAll("upload")]:[];
+    // Accept standard File/Blob values from Safari and other mobile browsers.
+    // Some browser File wrappers expose stream() without exposing arrayBuffer().
+    const file=candidates.find(item=>item&&typeof item==="object"&&Number.isFinite(Number(item.size))&&Number(item.size)>=0&&(item instanceof Blob||typeof item.arrayBuffer==="function"||typeof item.stream==="function"))||null;
     if (!file) {
       console.error("PERSONAL_STORAGE_UPLOAD_FORM_INVALID",{content_type:req.headers.get("content-type"),form_keys:form?[...form.keys()]:[],form_parse_error:formParseError});
       return reply({error:"File tidak terbaca dari data upload. Silakan pilih ulang file dan coba lagi.",error_type:"InvalidUploadForm",form_keys:form?[...form.keys()]:[],form_parse_error:formParseError},400);
