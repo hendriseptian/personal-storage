@@ -462,7 +462,7 @@ async function api(req, env) {
       }
       // Only update metadata after every Telegram copy has succeeded.
       for(const item of copied){
-        const msg=item.message,doc=msg.document||{},newFileId=doc.file_id||item.row.telegram_file_id,newUnique=doc.file_unique_id||item.row.telegram_file_unique_id;
+        const msg=item.message,media=msg.document||msg.video||msg.audio||msg.animation||msg.voice||msg.video_note||msg.sticker||(Array.isArray(msg.photo)?msg.photo[msg.photo.length-1]:{})||{},newFileId=media.file_id||item.row.telegram_file_id,newUnique=media.file_unique_id||item.row.telegram_file_unique_id;
         await env.DB.prepare("UPDATE project_files SET telegram_message_id=?,message_thread_id=?,telegram_file_id=?,telegram_file_unique_id=?,telegram_chat_id=? WHERE id=?").bind(msg.message_id,targetTopic,newFileId,newUnique,msg.chat?.id||item.row.telegram_chat_id,item.row.id).run();
         await env.DB.prepare("UPDATE project_telegram_inbox SET telegram_message_id=?,message_thread_id=?,telegram_file_id=?,telegram_file_unique_id=?,telegram_chat_id=? WHERE imported_file_id=?").bind(msg.message_id,targetTopic,newFileId,newUnique,msg.chat?.id||item.row.telegram_chat_id,item.row.id).run();
       }
