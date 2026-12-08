@@ -435,7 +435,7 @@ const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">
 function askVaultPassword(message,title="Confirm deletion"){return new Promise(resolve=>{const modal=$("passwordConfirmModal"),form=$("passwordConfirmForm"),input=$("passwordConfirmInput");$("passwordConfirmTitle").textContent=title;$("passwordConfirmMessage").textContent=message;input.value="";modal.classList.remove("hidden");input.focus();const cleanup=value=>{modal.classList.add("hidden");form.removeEventListener("submit",submit);$("passwordConfirmCancel").removeEventListener("click",cancel);input.value="";resolve(value);};const submit=e=>{e.preventDefault();if(!input.value){input.focus();return;}cleanup(input.value);};const cancel=()=>cleanup(null);form.addEventListener("submit",submit);$("passwordConfirmCancel").addEventListener("click",cancel);});}
 let toastTimer=null;function toast(message,bad=false){const t=$("toast"),label=document.createElement("span"),close=document.createElement("button");if(toastTimer)clearTimeout(toastTimer);label.className="toast-message";label.textContent=String(message??"");close.className="toast-close";close.type="button";close.title="Close notification";close.setAttribute("aria-label","Close notification");close.textContent="×";close.addEventListener("click",()=>{t.classList.add("hidden");if(toastTimer)clearTimeout(toastTimer);toastTimer=null;});t.replaceChildren(label,close);t.classList.remove("hidden","bad");if(bad)t.classList.add("bad");toastTimer=setTimeout(()=>{t.classList.add("hidden");toastTimer=null;},4500)}
 const DAILY_API_CACHE_PREFIX="pv_daily_api_v2:";
-const DAILY_API_CACHE_MAX_AGE=5*60*1000;
+const DAILY_API_CACHE_MAX_AGE=24*60*60*1000;
 const DAILY_API_CACHE_MAX_CHARS=1200000;
 function jakartaCacheDate(){
  const d=new Date(Date.now()+7*60*60*1000);
@@ -742,7 +742,7 @@ $("moveSelected").onclick=moveSelectedFiles;
 $("shareSelected").onclick=openShareModal;
 $("shareClose").onclick=()=>$("shareModal").classList.add("hidden");
 $("createShareLink").onclick=createShareLink;
-$("refreshShareLinks").onclick=loadShareLinks;
+$("refreshShareLinks").onclick=()=>{invalidateDailyApiCache();loadShareLinks();};
 $("copyShareLink").onclick=async()=>{try{await navigator.clipboard.writeText($("shareResultUrl").value);toast("Link berhasil disalin.");}catch{ $("shareResultUrl").select();toast("Pilih dan salin link secara manual.");}};
 
  body.querySelectorAll(".delete-btn").forEach(b=>b.addEventListener("click",()=>deleteFile(b.dataset.id,b)));
@@ -878,7 +878,7 @@ async function loadTelegramInbox(){
  $("selectTelegramVisible").onchange=()=>{body.querySelectorAll(".telegram-inbox-check").forEach(box=>box.checked=$("selectTelegramVisible").checked);update();};
  update();
 }
-$("refreshTelegramInbox").addEventListener("click",()=>loadTelegramInbox().catch(e=>toast(e.message,true)));
+$("refreshTelegramInbox").addEventListener("click",()=>{invalidateDailyApiCache();loadTelegramInbox().catch(e=>toast(e.message,true));});
 $("importTelegramSelected").addEventListener("click",async()=>{
  const ids=[...$("telegramInboxTable").querySelectorAll(".telegram-inbox-check:checked")].map(x=>Number(x.dataset.id));if(!ids.length)return;
  const chosen=$("telegramImportFolder").value||"PROJECT STORAGE",topicRoots={"93":"PROJECT STORAGE","2615":"PERSONAL STORAGE","2616":"IPAD STORAGE","2617":"IPHONE STORAGE"};
@@ -897,7 +897,7 @@ async function loadReports(){
 async function logUploadFailure(file,folder,message){
  try{await api("/api/reports",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({relative_path:file.vaultRelativePath||file.webkitRelativePath||file.name,folder_path:folder||"",error_message:String(message||"Upload failed").slice(0,1500)})});}catch(e){console.error("Could not save upload report",e);}
 }
-$("refreshReports").addEventListener("click",()=>loadReports().catch(e=>toast(e.message,true)));
+$("refreshReports").addEventListener("click",()=>{invalidateDailyApiCache();loadReports().catch(e=>toast(e.message,true));});
 $("clearReports").addEventListener("click",async()=>{
  if(!confirm("Hapus SEMUA laporan kegagalan upload? File yang tersimpan di Telegram tidak akan dihapus."))return;
  const password=await askVaultPassword("Masukkan password PERSONAL STORAGE untuk menghapus semua laporan kegagalan upload.","Hapus semua laporan");
@@ -932,7 +932,7 @@ completed=i+1;const pct=Math.round((completed/total)*100);$("progressFill").styl
 const cancelled=uploadCancelRequested;selectedFiles=cancelled?retryQueue.concat(files.slice(completed)):retryQueue;$("fileInput").value="";$("folderInput").value="";renderSelected();btn.disabled=false;btn.textContent="Upload selected files";$("cancelUpload").classList.add("hidden");$("cancelUpload").disabled=false;$("progressLabel").textContent=cancelled?"Upload cancelled · remaining files kept in queue":retryQueue.length?"Upload finished · failed files kept in queue":"Upload complete";if(cancelled)toast("Upload dihentikan. "+selectedFiles.length+" file yang belum diproses/gagal tetap berada dalam antrean.");else if(retryQueue.length)toast("Upload selesai dengan "+retryQueue.length+" file gagal. File tersebut tetap dipilih dan bisa dicoba ulang.",true);else toast("Upload selesai: "+ok+" berhasil, "+skipped+" duplikat dilewati, "+fail+" gagal.",fail>0);await loadDashboard();});
 $("fileSortBy").addEventListener("change",e=>{fileSortKey=e.target.value;loadFiles().catch(e=>toast(e.message,true));});
 $("fileSortDirection").addEventListener("click",()=>{fileSortDirection=fileSortDirection==="asc"?"desc":"asc";$("fileSortDirection").textContent=fileSortDirection==="asc"?"↑":"↓";$("fileSortDirection").title=fileSortDirection==="asc"?"Ascending":"Descending";loadFiles().catch(e=>toast(e.message,true));});
-$("searchInput").addEventListener("input",()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>loadFiles().catch(e=>toast(e.message,true)),350);});$("clearSearch").addEventListener("click",()=>{$("searchInput").value="";activeFolder="";loadFiles();});$("refreshFolders").addEventListener("click",e=>{e.preventDefault();loadFolders();});$("createFolderBtn").addEventListener("click",async()=>{const parent=$("targetFolder").value||activeFolder||"";const name=prompt("Nama folder baru"+(parent?" di dalam "+parent:" di root")+":");if(!name||!name.trim())return;const path=[parent,name.trim()].filter(Boolean).join("/");try{await api("/api/folders",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({path})});activeFolder=path;await loadFolders();$("targetFolder").value=path;$("fileHeading").textContent="Files · "+path;await loadFiles();toast("Folder berhasil dibuat: "+path);}catch(e){toast(e.message,true);}});
+$("searchInput").addEventListener("input",()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>loadFiles().catch(e=>toast(e.message,true)),350);});$("clearSearch").addEventListener("click",()=>{$("searchInput").value="";activeFolder="";loadFiles();});$("refreshFolders").addEventListener("click",e=>{e.preventDefault();invalidateDailyApiCache();loadFolders();});$("createFolderBtn").addEventListener("click",async()=>{const parent=$("targetFolder").value||activeFolder||"";const name=prompt("Nama folder baru"+(parent?" di dalam "+parent:" di root")+":");if(!name||!name.trim())return;const path=[parent,name.trim()].filter(Boolean).join("/");try{await api("/api/folders",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({path})});activeFolder=path;await loadFolders();$("targetFolder").value=path;$("fileHeading").textContent="Files · "+path;await loadFiles();toast("Folder berhasil dibuat: "+path);}catch(e){toast(e.message,true);}});
 
 const viewNames={dashboard:["Dashboard","Your files, organized.","A single place for your personal documents and project files.","Recent files"],files:["All Files","All your files in one place.","Browse and search your indexed documents.","All files"],folders:["Folders","Your folder structure.","Choose a folder to view its files.","Files in folders"],recent:["Recent Files","Recently added to your vault.","Your latest stored files.","Recent files"],reports:["Upload Reports","Review files that failed to upload.","See the reason and original path for every failed file.","Upload failure reports"],telegramImport:["Telegram Import","Bring manually uploaded Telegram files into your Explorer.","Select documents from Telegram and assign their destination folder.","Telegram Import Inbox"]};
 document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll("[data-view]").forEach(x=>x.classList.remove("active"));b.classList.add("active");const view=b.dataset.view,v=viewNames[view];$("crumbView").textContent=v[0];$("pageTitle").textContent=v[1];$("pageSub").textContent=v[2];$("fileHeading").textContent=v[3];const isReports=view==="reports",isTelegram=view==="telegramImport";$("filesPanel").classList.toggle("hidden",isReports||isTelegram);$("reportsPanel").classList.toggle("hidden",!isReports);$("telegramImportPanel").classList.toggle("hidden",!isTelegram);$("folderPanel").classList.toggle("hidden",isReports||isTelegram);document.querySelector(".explorer-toolbar").classList.toggle("hidden",isReports||isTelegram);if(view==="folders")activeFolder="";if(isReports)loadReports().catch(e=>toast(e.message,true));else if(isTelegram){populateTelegramFolderSelect();loadTelegramInbox().catch(e=>toast(e.message,true));}else loadFiles();}));
@@ -971,6 +971,7 @@ if(token){hideLogin();localStorage.setItem("pv_token",token);sessionStorage.remo
  async function refreshApp(){
   if(refreshing)return;
   refreshing=true;
+  if(typeof invalidateDailyApiCache==="function")invalidateDailyApiCache();
   setIndicator(threshold,"⟳ Refreshing Personal Storage…");
   try{
    if(typeof loadDashboard==="function") await loadDashboard();
