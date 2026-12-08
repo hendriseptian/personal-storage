@@ -5,7 +5,7 @@
  * Variables: ALLOWED_ORIGIN, TELEGRAM_CHAT_ID, TELEGRAM_TOPIC_ID
  * Secrets: VAULT_PASSWORD, SESSION_SECRET, TELEGRAM_BOT_TOKEN
  */
-const VERSION = "1.14.0";
+const VERSION = "1.15.0";
 const MAX_FILE = 20 * 1024 * 1024;
 const SESSION_TTL = 30 * 24 * 60 * 60;
 const STORAGE_TOPICS=Object.freeze({"PROJECT STORAGE":93,"PERSONAL STORAGE":2615,"IPAD STORAGE":2616,"IPHONE STORAGE":2617});
@@ -22,6 +22,28 @@ function cors(origin, env) {
   return { "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Methods": "GET,POST,DELETE,OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type,Authorization", "Vary": "Origin" };
 }
+
+// Daily response cache. Bind a Cloudflare KV namespace as PS_CACHE to enable it.
+// Cache keys are partitioned by Asia/Jakarta calendar date and a mutation revision.
+function jakartaDateKey(now=Date.now()){
+  const d=new Date(now+7*60*60*1000);
+  return d.getUTCFullYear()+"-"+String(d.getUTCMonth()+1).padStart(2,"0")+"-"+String(d.getUTCDate()).padStart(2,"0");
+}
+function secondsUntilJakartaMidnight(now=Date.now()){
+  const d=new Date(now+7*60*60*1000);
+  const nextMidnightUtc=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()+1)-7*60*60*1000;
+  return Math.max(60,Math.ceil((nextMidnightUtc-now)/1000));
+}
+function isDailyCacheRoute(url){
+  const p=url.pathname;
+  return p==="/api/folders"||p==="/api/stats"||p==="/api/files"||
+    p==="/api/reports"||p==="/api/share-links"||p==="/api/telegram-import/inbox";
+}
+function isCacheMutation(req,url){
+  if(req.method==="GET"||req.method==="OPTIONS")return false;
+  return url.pathname.startsWith("/api/")&&url.pathname!=="/api/login";
+}
+
 function b64(bytes) {
   let s = ""; for (const b of new Uint8Array(bytes)) s += String.fromCharCode(b);
   return btoa(s).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/g,"");
@@ -719,6 +741,24 @@ export default { async fetch(req,env) {
   if (req.method==="POST" && new URL(req.url).pathname==="/api/telegram-import/webhook") return await telegramImportWebhook(req,env);
   if(req.method==="OPTIONS") return origin===allowed?new Response(null,{status:204,headers:cors(origin,env)}):new Response(null,{status:403});
   if(origin && origin!==allowed) return reply({error:"Origin not allowed"},403);
+  const requestUrl=new URL(req.url);
+  const cacheEnabled=!!env.PS_CACHE;
+  const cacheable=req.method==="GET"&&isDailyCacheRoute(requestUrl)&&cacheEnabled;
+  const cacheDate=jakartaDateKey();
+  const revisionKey="ps:v1:"+cacheDate+":revision";
+  let cacheKey="";
+  if(cacheable&&await authenticated(req,env)){
+    try{
+      const revision=await env.PS_CACHE.get(revisionKey)||"0";
+      cacheKey="ps:v1:"+cacheDate+":r"+revision+":"+requestUrl.pathname+requestUrl.search;
+      const cached=await env.PS_CACHE.get(cacheKey);
+      if(cached){
+        const h=new Headers({"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store"});
+        for(const [k,v] of Object.entries(cors(origin,env)))h.set(k,v);
+        return new Response(cached,{status:200,headers:h});
+      }
+    }catch(cacheError){console.warn("PERSONAL_STORAGE_KV_CACHE_READ_FAILED",String(cacheError?.message||cacheError));}
+  }
   let response;
   try {
     response = await api(req,env);
@@ -729,6 +769,16 @@ export default { async fetch(req,env) {
       stack: String(e?.stack || "").slice(0,2000)
     });
     response = reply({error:"Internal server error"},500);
+  }
+  if(cacheEnabled&&response.ok){
+    try{
+      const ttl=secondsUntilJakartaMidnight();
+      if(cacheKey){
+        await env.PS_CACHE.put(cacheKey,await response.clone().text(),{expirationTtl:ttl});
+      }else if(isCacheMutation(req,requestUrl)){
+        await env.PS_CACHE.put(revisionKey,crypto.randomUUID(),{expirationTtl:ttl});
+      }
+    }catch(cacheError){console.warn("PERSONAL_STORAGE_KV_CACHE_WRITE_FAILED",String(cacheError?.message||cacheError));}
   }
   const h=new Headers(response.headers); for(const [k,v] of Object.entries(cors(origin,env)))h.set(k,v);
   return new Response(response.body,{status:response.status,headers:h});
