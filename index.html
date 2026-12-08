@@ -289,6 +289,28 @@ main{min-width:0}
  }
  .app>.sidebar>*{flex-shrink:0}
 }
+
+/* iPad/tablet: standalone utility views must use the full workspace width.
+   The Explorer's left folder-tree column is reserved only for file browsing. */
+@media (min-width:681px){
+ #reportsPanel,
+ #telegramImportPanel{
+  grid-column:1 / -1!important;
+  grid-row:1 / span 2!important;
+  width:100%!important;
+  max-width:none!important;
+  min-width:0!important;
+  justify-self:stretch!important;
+  align-self:start!important;
+  margin:0!important;
+ }
+ #reportsPanel .table-wrap,
+ #telegramImportPanel .table-wrap{
+  width:100%;
+  max-width:100%;
+  overflow-x:auto;
+ }
+}
 </style><link rel="icon" type="image/png" sizes="32x32" href="./favicon.png">
 <link rel="shortcut icon" href="./favicon.png">
 </head>
