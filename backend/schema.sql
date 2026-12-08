@@ -61,3 +61,10 @@ CREATE TABLE IF NOT EXISTS project_upload_errors (
 );
 INSERT OR IGNORE INTO project_folders(parent_id,folder_name,folder_path)
 VALUES(NULL,'PROJECT STORAGE','PROJECT STORAGE');
+
+-- Human-readable names for share links.
+CREATE TABLE IF NOT EXISTS project_share_link_meta (
+  share_id INTEGER PRIMARY KEY,
+  display_name TEXT NOT NULL,
+  FOREIGN KEY (share_id) REFERENCES project_share_links(id) ON DELETE CASCADE
+);
