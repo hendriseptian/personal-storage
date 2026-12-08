@@ -511,16 +511,24 @@ async function api(req, env) {
   }
   if (m==="POST" && u.pathname==="/api/upload") {
     if (!env.TELEGRAM_BOT_TOKEN||!env.TELEGRAM_CHAT_ID) return reply({error:"Telegram config incomplete"},503);
-    const form=await req.formData().catch(()=>null), file=form?.get("file");
-    if (!(file instanceof File)) return reply({error:"file is required"},400);
-    const uploadRelativeName=String(form.get("relative_path")||file.name).split(/[\\/]/).pop();
+    let form=null, formParseError=null;
+    try { form=await req.formData(); } catch(parseError) { formParseError=String(parseError?.message||parseError); }
+    const candidates=form?form.getAll("file"):[];
+    const file=candidates.find(item=>item&&typeof item==="object"&&typeof item.arrayBuffer==="function"&&Number.isFinite(Number(item.size)))||null;
+    if (!file) {
+      console.error("PERSONAL_STORAGE_UPLOAD_FORM_INVALID",{content_type:req.headers.get("content-type"),form_keys:form?[...form.keys()]:[],form_parse_error:formParseError});
+      return reply({error:"File tidak terbaca dari data upload. Silakan pilih ulang file dan coba lagi.",error_type:"InvalidUploadForm",form_keys:form?[...form.keys()]:[],form_parse_error:formParseError},400);
+    }
+
+    const originalName=String(file.name||form.get("filename")||"upload.bin");
+    const uploadRelativeName=String(form.get("relative_path")||originalName).split(/[\\/]/).pop();
     if (/\.bak$/i.test(uploadRelativeName)) return reply({ok:true,skipped:true,reason:"excluded_extension",filename:uploadRelativeName});
     if (file.size<1||file.size>MAX_FILE) return reply({error:"Maximum upload size is 20 MB"},413);
     try {
       const baseFolder=cleanPath(form.get("folder_path")||"");
-      const relative=cleanPath(form.get("relative_path")||file.name);
+      const relative=cleanPath(form.get("relative_path")||originalName);
       const pathParts=relative.split("/");
-      const relativeName=cleanName(pathParts[pathParts.length-1]||file.name);
+      const relativeName=cleanName(pathParts[pathParts.length-1]||originalName);
       const relativeDirs=pathParts.slice(0,-1);
       const folder=cleanPath([baseFolder,...relativeDirs].filter(Boolean).join("/"));
       const folderId=await ensureFolder(env.DB,folder);
@@ -541,7 +549,7 @@ async function api(req, env) {
       if(!doc?.file_id) throw new Error("Telegram did not return file_id");
       const saved=await env.DB.prepare(`INSERT INTO project_files(folder_id,original_filename,relative_path,telegram_file_id,telegram_file_unique_id,telegram_chat_id,telegram_message_id,message_thread_id,mime_type,file_size,caption,status,ai_status,uploaded_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,'stored','pending',CURRENT_TIMESTAMP)`)
         .bind(folderId,relativeName,relative,doc.file_id,doc.file_unique_id||null,String(msg.chat.id),msg.message_id,msg.message_thread_id||Number(env.TELEGRAM_TOPIC_ID),doc.mime_type||file.type||"application/octet-stream",doc.file_size||file.size,String(form.get("caption")||"").slice(0,500)).run();
-      return reply({ok:true,id:saved.meta?.last_row_id||null,filename:cleanName(file.name),telegram_message_id:msg.message_id});
+      return reply({ok:true,id:saved.meta?.last_row_id||null,filename:cleanName(originalName),telegram_message_id:msg.message_id});
     } catch(e) {
       const diagnostic = {
         event: "upload_failed",
