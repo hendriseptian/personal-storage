@@ -5,7 +5,7 @@
  * Variables: ALLOWED_ORIGIN, TELEGRAM_CHAT_ID, TELEGRAM_TOPIC_ID
  * Secrets: VAULT_PASSWORD, SESSION_SECRET, TELEGRAM_BOT_TOKEN
  */
-const VERSION = "1.13.0";
+const VERSION = "1.14.0";
 const MAX_FILE = 20 * 1024 * 1024;
 const SESSION_TTL = 30 * 24 * 60 * 60;
 const STORAGE_TOPICS=Object.freeze({"PROJECT STORAGE":93,"PERSONAL STORAGE":2615,"IPAD STORAGE":2616,"IPHONE STORAGE":2617});
@@ -54,14 +54,19 @@ function cleanPath(value) {
 function cleanName(value) { return String(value || "file").replace(/[\\/\0]/g,"_").replace(/\.\./g,"_").slice(0,240); }
 async function ensureFolder(db, path) {
   if (!path) return null;
-  let parent = null, current = "";
-  for (const name of path.split("/")) {
-    current = current ? current + "/" + name : name;
-    await db.prepare("INSERT OR IGNORE INTO project_folders(parent_id,folder_name,folder_path) VALUES(?,?,?)").bind(parent,name,current).run();
-    const row = await db.prepare("SELECT id FROM project_folders WHERE folder_path=?").bind(current).first();
-    parent = row.id;
-  }
-  return parent;
+  // Fast path: most uploads target a folder that already exists. Avoid an
+  // INSERT + SELECT for every path segment on every file.
+  const existing = await db.prepare("SELECT id FROM project_folders WHERE folder_path=?").bind(path).first();
+  if (existing) return existing.id;
+  const parts = path.split("/");
+  const name = parts.pop();
+  const parentPath = parts.join("/");
+  const parent = parentPath ? await ensureFolder(db, parentPath) : null;
+  await db.prepare("INSERT OR IGNORE INTO project_folders(parent_id,folder_name,folder_path) VALUES(?,?,?)")
+    .bind(parent,name,path).run();
+  const row = await db.prepare("SELECT id FROM project_folders WHERE folder_path=?").bind(path).first();
+  if (!row) throw new Error("Folder tidak dapat dibuat atau ditemukan: " + path);
+  return row.id;
 }
 
 async function telegramImportWebhook(req, env) {
@@ -110,6 +115,28 @@ async function telegramImportWebhook(req, env) {
   }
 }
 
+const TELEGRAM_UPLOAD_INTERVAL_MS = 3200;
+async function reserveTelegramUploadSlot(db) {
+  const now = Date.now();
+  // One atomic D1 row coordinates every tab/device and all four Telegram topics.
+  const slot = await db.prepare(`UPDATE project_telegram_upload_limiter
+    SET next_allowed_at = MAX(next_allowed_at, blocked_until, ?) + ?
+    WHERE id=1
+    RETURNING next_allowed_at - ? AS slot_at`)
+    .bind(now, TELEGRAM_UPLOAD_INTERVAL_MS, TELEGRAM_UPLOAD_INTERVAL_MS).first();
+  if (!slot || !Number.isFinite(Number(slot.slot_at))) {
+    throw new Error("Telegram upload queue belum siap. Jalankan migration 004_telegram_upload_limiter.sql terlebih dahulu.");
+  }
+  const waitMs = Math.max(0, Number(slot.slot_at) - Date.now());
+  if (waitMs > 0) await new Promise(resolve => setTimeout(resolve, waitMs));
+}
+async function applyTelegramCooldown(db, retryAfter) {
+  const seconds = Math.max(1, Math.min(Number(retryAfter) || 1, 3600));
+  const until = Date.now() + seconds * 1000;
+  await db.prepare(`UPDATE project_telegram_upload_limiter
+    SET blocked_until=MAX(blocked_until, ?), next_allowed_at=MAX(next_allowed_at, ?)
+    WHERE id=1`).bind(until, until).run();
+}
 async function telegramUpload(env, file, folder, topicId) {
   const form = new FormData();
   form.append("chat_id", env.TELEGRAM_CHAT_ID);
@@ -504,6 +531,10 @@ async function api(req, env) {
       ).bind(relative,file.size,folderId).first();
       if(duplicate) return reply({ok:false,duplicate:true,skipped:true,error:"Duplikat: file dengan lokasi dan ukuran yang sama sudah tersimpan.",existing_id:duplicate.id,filename:relativeName},409);
 
+      // Reserve a global slot shared by every browser tab, device and storage topic.
+      // The 3.2s interval targets ~18.75 messages/minute, below Telegram's
+      // group guidance of 20 messages/minute. Telegram 429 cooldowns are global too.
+      await reserveTelegramUploadSlot(env.DB);
       const uploadFile=new File([file],relativeName,{type:file.type||"application/octet-stream"});
       const topicId=topicForFolder(baseFolder||folder);
       const msg=await telegramUpload(env,uploadFile,folder,topicId), doc=msg.document;
@@ -525,13 +556,17 @@ async function api(req, env) {
         stack: String(e?.stack || "").slice(0,2000)
       };
       console.error("PERSONAL_STORAGE_UPLOAD_FAILED", diagnostic);
-      if(e.retryAfter>0) return reply({
+      if(e.retryAfter>0) {
+        try { await applyTelegramCooldown(env.DB,e.retryAfter); }
+        catch(cooldownError) { console.error("TELEGRAM_COOLDOWN_SAVE_FAILED",String(cooldownError?.message||cooldownError)); }
+        return reply({
         error:e.message || "Telegram rate limit",
         error_type:e.name || "TelegramApiError",
         retry_after:e.retryAfter,
         telegram_error_code:e.telegramErrorCode || 429,
         telegram_http_status:e.telegramHttpStatus || 429
-      },429);
+        },429);
+      }
       return reply({
         error:e.message || "Upload failed",
         error_type:e.name || "UploadError",
