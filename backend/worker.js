@@ -5,7 +5,7 @@
  * Variables: ALLOWED_ORIGIN, TELEGRAM_CHAT_ID, TELEGRAM_TOPIC_ID
  * Secrets: VAULT_PASSWORD, SESSION_SECRET, TELEGRAM_BOT_TOKEN
  */
-const VERSION = "1.15.0";
+const VERSION = "1.16.0";
 const MAX_FILE = 20 * 1024 * 1024;
 const SESSION_TTL = 30 * 24 * 60 * 60;
 const STORAGE_TOPICS=Object.freeze({"PROJECT STORAGE":93,"PERSONAL STORAGE":2615,"IPAD STORAGE":2616,"IPHONE STORAGE":2617});
@@ -273,6 +273,43 @@ async function api(req, env) {
   }
   if (!(await authenticated(req,env))) return reply({error:"Unauthorized"},401);
 
+  if(m==="GET"&&u.pathname==="/api/usage"){
+    const accountId=String(env.CF_ACCOUNT_ID||"").trim();
+    const databaseId=String(env.D1_DATABASE_ID||"").trim();
+    const analyticsToken=String(env.CF_ANALYTICS_API_TOKEN||"").trim();
+    if(!accountId||!databaseId||!analyticsToken){
+      return reply({error:"Analytics belum dikonfigurasi. Periksa CF_ACCOUNT_ID, D1_DATABASE_ID, dan CF_ANALYTICS_API_TOKEN."},503);
+    }
+    const today=new Date().toISOString().slice(0,10); // D1 daily quota follows UTC day boundary.
+    const gql=`query {
+      viewer {
+        accounts(filter: { accountTag: "${accountId}" }) {
+          d1AnalyticsAdaptiveGroups(
+            limit: 10
+            filter: { date_geq: "${today}", date_leq: "${today}", databaseId: "${databaseId}" }
+          ) {
+            sum { rowsRead }
+            dimensions { date databaseId }
+          }
+        }
+      }
+    }`;
+    const analyticsResponse=await fetch("https://api.cloudflare.com/client/v4/graphql",{
+      method:"POST",
+      headers:{"Authorization":"Bearer "+analyticsToken,"Content-Type":"application/json"},
+      body:JSON.stringify({query:gql})
+    });
+    const analyticsData=await analyticsResponse.json().catch(()=>null);
+    if(!analyticsResponse.ok||analyticsData?.errors?.length){
+      console.error("D1_ANALYTICS_QUERY_FAILED",{status:analyticsResponse.status,errors:analyticsData?.errors||null});
+      return reply({error:"Gagal mengambil D1 Analytics dari Cloudflare."},502);
+    }
+    const groups=analyticsData?.data?.viewer?.accounts?.[0]?.d1AnalyticsAdaptiveGroups||[];
+    const rowsRead=groups.reduce((sum,item)=>sum+Number(item?.sum?.rowsRead||0),0);
+    const dailyLimit=5000000;
+    const percentage=Math.min(100,Math.max(0,rowsRead/dailyLimit*100));
+    return reply({ok:true,rows_read:rowsRead,daily_limit:dailyLimit,remaining:Math.max(0,dailyLimit-rowsRead),percentage,period:"UTC",date:today,updated_at:new Date().toISOString()});
+  }
 
   if(m==="POST"&&u.pathname==="/api/share-links"){
     const body=await req.json().catch(()=>null);
