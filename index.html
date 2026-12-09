@@ -314,6 +314,29 @@ main{min-width:0}
   overflow-x:auto;
  }
 }
+/* Full-width workspace for All Files, Folders, and Recent Files.
+   Reclaim the empty grid column when folder navigation is hidden. */
+.grid-main.explorer-wide{
+ display:grid!important;
+ grid-template-columns:minmax(0,1fr)!important;
+ grid-template-rows:auto!important;
+ gap:12px!important;
+}
+.grid-main.explorer-wide #folderPanel{display:none!important}
+.grid-main.explorer-wide #filesPanel{
+ grid-column:1 / -1!important;
+ grid-row:1!important;
+ width:100%!important;
+ min-width:0!important;
+ max-width:none!important;
+}
+.grid-main.explorer-wide #filesPanel .table-wrap{width:100%;max-width:none}
+.grid-main.explorer-wide #filesPanel table{width:100%}
+.grid-main.explorer-wide #uploadPanel{display:none!important}
+@media(max-width:680px){
+ .grid-main.explorer-wide{display:flex!important;flex-direction:column!important}
+ .grid-main.explorer-wide #filesPanel{width:100%!important}
+}
 </style><link rel="icon" type="image/png" sizes="32x32" href="./favicon.png">
 <link rel="shortcut icon" href="./favicon.png">
 </head>
@@ -557,7 +580,7 @@ async function loadFolders(){
 function renderExplorerBreadcrumb(){const box=$("explorerBreadcrumb");if(!box)return;const parts=activeFolder?activeFolder.split("/"):[];box.innerHTML='<button type="button" data-path="">PERSONAL STORAGE</button>'+parts.map((part,i)=>'<span>›</span><button type="button" data-path="'+esc(parts.slice(0,i+1).join("/"))+'">'+esc(part)+'</button>').join("");box.querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>openFolder(b.dataset.path||"")));}
 let folderNavigationToken=0;
 function openFolder(path,options={}){
- currentView="files";document.querySelectorAll("[data-view]").forEach(b=>b.classList.toggle("active",b.dataset.view==="files"));$("folderPanel").classList.add("hidden");document.querySelector(".stats").classList.add("hidden");$("filesPanel").classList.remove("hidden");document.querySelector(".explorer-toolbar").classList.remove("hidden");document.querySelector(".explorer-file-toolbar").classList.remove("hidden");
+ currentView="files";document.querySelector(".grid-main")?.classList.add("explorer-wide");document.querySelectorAll("[data-view]").forEach(b=>b.classList.toggle("active",b.dataset.view==="files"));$("folderPanel").classList.add("hidden");document.querySelector(".stats").classList.add("hidden");$("filesPanel").classList.remove("hidden");document.querySelector(".explorer-toolbar").classList.remove("hidden");document.querySelector(".explorer-file-toolbar").classList.remove("hidden");
  path=String(path||"").replace(/^\/+|\/+$/g,"");
  const push=options.push!==false;
  if(push){const hash=path?"#folder="+encodeURIComponent(path):"";history.pushState({pvFolder:path},"",location.pathname+location.search+hash);}
@@ -948,7 +971,7 @@ $("fileSortDirection").addEventListener("click",()=>{fileSortDirection=fileSortD
 $("searchInput").addEventListener("input",()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>loadFiles().catch(e=>toast(e.message,true)),350);});$("clearSearch").addEventListener("click",()=>{$("searchInput").value="";activeFolder="";loadFiles();});$("refreshFolders").addEventListener("click",e=>{e.preventDefault();invalidateDailyApiCache();loadFolders();});$("createFolderBtn").addEventListener("click",async()=>{const parent=$("targetFolder").value||activeFolder||"";const name=prompt("Nama folder baru"+(parent?" di dalam "+parent:" di root")+":");if(!name||!name.trim())return;const path=[parent,name.trim()].filter(Boolean).join("/");try{await api("/api/folders",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({path})});activeFolder=path;await loadFolders();$("targetFolder").value=path;$("fileHeading").textContent="Files · "+path;await loadFiles();toast("Folder berhasil dibuat: "+path);}catch(e){toast(e.message,true);}});
 
 const viewNames={dashboard:["Dashboard","Your storage at a glance.","Overview of storage usage, folder structure, and your latest uploads.","Latest files"],files:["All Files","Every file across your storage spaces.","Search, sort, preview, download, move, rename, share, or delete files.","All stored files"],folders:["Folders","Browse your complete folder directory.","View folder paths and file counts, then open any folder to manage its contents.","Folder directory"],recent:["Recent Files","Your newest uploads in one place.","The latest 50 files across all storage spaces, newest first.","Recently uploaded"],reports:["Upload Reports","Review files that failed to upload.","See the reason and original path for every failed file.","Upload failure reports"],telegramImport:["Telegram Import","Bring manually uploaded Telegram files into your Explorer.","Select documents from Telegram and assign their destination folder.","Telegram Import Inbox"]};
-document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",async()=>{document.querySelectorAll("[data-view]").forEach(x=>x.classList.remove("active"));b.classList.add("active");const view=b.dataset.view;currentView=view;const v=viewNames[view];$("crumbView").textContent=v[0];$("pageTitle").textContent=v[1];$("pageSub").textContent=v[2];$("fileHeading").textContent=v[3];const isReports=view==="reports",isTelegram=view==="telegramImport",isDashboard=view==="dashboard",isFolders=view==="folders";$("filesPanel").classList.toggle("hidden",isReports||isTelegram);$("reportsPanel").classList.toggle("hidden",!isReports);$("telegramImportPanel").classList.toggle("hidden",!isTelegram);$("folderPanel").classList.toggle("hidden",!isDashboard);document.querySelector(".explorer-toolbar").classList.toggle("hidden",isReports||isTelegram);document.querySelector(".stats").classList.toggle("hidden",!isDashboard);$("explorerUp").classList.toggle("hidden",view!=="files");$("explorerNewFolder").classList.toggle("hidden",isReports||isTelegram);$("explorerUploadFolderTop").classList.toggle("hidden",isReports||isTelegram||isFolders);$("createFolderBtn").classList.toggle("hidden",!isDashboard);document.querySelector(".explorer-file-toolbar").classList.toggle("hidden",isDashboard);["selectAllFiles","downloadSelected","shareSelected","moveSelected","explorerUploadFiles","explorerUploadFolder","startUpload"].forEach(id=>$(id)?.classList.toggle("hidden",isFolders));$("searchInput").placeholder=isFolders?"Search folder name or path...":"Search filename or folder...";if(isReports){loadReports().catch(e=>toast(e.message,true));return;}if(isTelegram){populateTelegramFolderSelect();loadTelegramInbox().catch(e=>toast(e.message,true));return;}if(isDashboard||isFolders){await loadFolders();activeFolder="";$("fileHeading").textContent=isDashboard?"Latest files":"Folder directory";}else{activeFolder="";$("targetFolder").value="";}loadFiles().catch(e=>toast(e.message,true));}));
+document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",async()=>{document.querySelectorAll("[data-view]").forEach(x=>x.classList.remove("active"));b.classList.add("active");const view=b.dataset.view;currentView=view;const v=viewNames[view];$("crumbView").textContent=v[0];$("pageTitle").textContent=v[1];$("pageSub").textContent=v[2];$("fileHeading").textContent=v[3];const isReports=view==="reports",isTelegram=view==="telegramImport",isDashboard=view==="dashboard",isFolders=view==="folders";document.querySelector(".grid-main")?.classList.toggle("explorer-wide",view==="files"||view==="folders"||view==="recent");$("filesPanel").classList.toggle("hidden",isReports||isTelegram);$("reportsPanel").classList.toggle("hidden",!isReports);$("telegramImportPanel").classList.toggle("hidden",!isTelegram);$("folderPanel").classList.toggle("hidden",!isDashboard);document.querySelector(".explorer-toolbar").classList.toggle("hidden",isReports||isTelegram);document.querySelector(".stats").classList.toggle("hidden",!isDashboard);$("explorerUp").classList.toggle("hidden",view!=="files");$("explorerNewFolder").classList.toggle("hidden",isReports||isTelegram);$("explorerUploadFolderTop").classList.toggle("hidden",isReports||isTelegram||isFolders);$("createFolderBtn").classList.toggle("hidden",!isDashboard);document.querySelector(".explorer-file-toolbar").classList.toggle("hidden",isDashboard);["selectAllFiles","downloadSelected","shareSelected","moveSelected","explorerUploadFiles","explorerUploadFolder","startUpload"].forEach(id=>$(id)?.classList.toggle("hidden",isFolders));$("searchInput").placeholder=isFolders?"Search folder name or path...":"Search filename or folder...";if(isReports){loadReports().catch(e=>toast(e.message,true));return;}if(isTelegram){populateTelegramFolderSelect();loadTelegramInbox().catch(e=>toast(e.message,true));return;}if(isDashboard||isFolders){await loadFolders();activeFolder="";$("fileHeading").textContent=isDashboard?"Latest files":"Folder directory";}else{activeFolder="";$("targetFolder").value="";}loadFiles().catch(e=>toast(e.message,true));}));
 document.querySelectorAll("[data-folder]").forEach(b=>b.addEventListener("click",()=>{activeFolder=b.dataset.folder;$("targetFolder").value=activeFolder;$("crumbView").textContent=activeFolder;$("pageTitle").textContent=activeFolder;$("pageSub").textContent="Files stored in this folder."; $("fileHeading").textContent="Files · "+activeFolder;loadFiles();}));
 if(token){hideLogin();localStorage.setItem("pv_token",token);sessionStorage.removeItem("pv_token");initialize().catch(e=>{toast("Tidak dapat memulihkan sesi: "+e.message,true);});}else showLogin();
 </script>
