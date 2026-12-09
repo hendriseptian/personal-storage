@@ -248,10 +248,11 @@ async function api(req, env) {
     const hash=await hashShareToken(publicShareMatch[1]);
     const share=await env.DB.prepare("SELECT id,expires_at,revoked_at FROM project_share_links WHERE token_hash=?").bind(hash).first();
     if(!share||share.revoked_at||Date.parse(share.expires_at)<=Date.now())return reply({error:"Link berbagi sudah tidak berlaku atau telah dicabut."},410);
-    const ids=await env.DB.prepare("SELECT file_id FROM project_share_link_files WHERE share_id=? ORDER BY file_id").bind(share.id).all();
-    const files=[];
-    for(const item of (ids.results||[])){const row=await env.DB.prepare("SELECT id,original_filename,file_size,mime_type FROM project_files WHERE id=?").bind(item.file_id).first();if(row)files.push(row);}
-    return reply({ok:true,expires_at:share.expires_at,files});
+    // Fetch all shared file metadata in one indexed JOIN instead of an N+1 query loop.
+    const fileResult=await env.DB.prepare(
+      "SELECT p.id,p.original_filename,p.file_size,p.mime_type FROM project_share_link_files sf JOIN project_files p ON p.id=sf.file_id WHERE sf.share_id=? ORDER BY sf.file_id"
+    ).bind(share.id).all();
+    return reply({ok:true,expires_at:share.expires_at,files:fileResult.results||[]});
   }
   if(m==="GET"&&publicShareDownloadMatch){
     const hash=await hashShareToken(publicShareDownloadMatch[1]);
