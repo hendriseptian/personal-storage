@@ -317,12 +317,9 @@ main{min-width:0}
 <body>
 <div class="app">
 <aside class="sidebar">
- <div class="brand"><button class="brand-mark" id="brandExpand" type="button" title="Expand navigation" aria-label="Expand navigation"><img src="./favicon.png" alt="PERSONAL STORAGE"></button><div class="brand-copy"><strong>PERSONAL STORAGE</strong><small>Private file storage</small></div><button class="sidebar-toggle" id="sidebarToggle" type="button" title="Minimize sidebar" aria-label="Minimize sidebar">‹</button></div>
+ <div class="brand"><button class="brand-mark" id="brandExpand" type="button" title="Expand navigation" aria-label="Expand navigation"><img src="./favicon.png" alt="PERSONAL STORAGE"></button><div class="brand-copy"><strong>PERSONAL STORAGE</strong><small>Private file storage</small></div><button class="sidebar-toggle" id="sidebarToggle" type="button" title="Minimize sidebar" aria-label="Minimize sidebar">←</button></div>
  <div><div class="nav-label">Workspace</div><nav class="nav">
   <button class="active" data-view="dashboard"><span class="ico">▦</span>Dashboard</button><button data-view="files"><span class="ico">▤</span>All Files</button><button data-view="folders"><span class="ico">▣</span>Folders</button><button data-view="recent"><span class="ico">◷</span>Recent Files</button><button data-view="reports"><span class="ico">⚠</span>Upload Reports</button><button data-view="telegramImport"><span class="ico">⇩</span>Telegram Import</button>
- </nav></div>
- <div><div class="nav-label">Categories</div><nav class="nav">
-  <button data-folder="Engineering"><span class="ico">⚙</span>Engineering</button><button data-folder="Digital Projects"><span class="ico">⌘</span>Digital Projects</button><button data-folder="Documents"><span class="ico">▧</span>Documents</button><button data-folder="Media & Photos"><span class="ico">▣</span>Media & Photos</button><button data-folder="Knowledge"><span class="ico">◈</span>Knowledge</button><button data-folder="Archive"><span class="ico">▤</span>Archive</button>
  </nav></div>
  <div class="side-bottom"><strong>Telegram Storage</strong><p>Original files are stored in your private Telegram topic.</p><div class="side-storage"><div class="side-storage-head"><span>Storage used</span><span>▤</span></div><strong class="side-storage-value" id="sidebarStorageUsed">—</strong><span class="side-storage-note">Total indexed file size</span></div></div>
 </aside>
@@ -419,8 +416,8 @@ function formatJakartaDateTime(value,{includeZone=false}={}){
 const appShell=document.querySelector(".app");
 const sidebarToggle=$("sidebarToggle");
 const savedSidebarState=localStorage.getItem("pv_sidebar_collapsed")==="1";
-if(savedSidebarState){appShell.classList.add("sidebar-collapsed");sidebarToggle.textContent="›";sidebarToggle.title="Expand sidebar";sidebarToggle.setAttribute("aria-label","Expand sidebar");}
-sidebarToggle.addEventListener("click",()=>{const collapsed=appShell.classList.toggle("sidebar-collapsed");localStorage.setItem("pv_sidebar_collapsed",collapsed?"1":"0");sidebarToggle.textContent=collapsed?"›":"‹";sidebarToggle.title=collapsed?"Expand sidebar":"Minimize sidebar";sidebarToggle.setAttribute("aria-label",collapsed?"Expand sidebar":"Minimize sidebar");});
+if(savedSidebarState){appShell.classList.add("sidebar-collapsed");sidebarToggle.textContent="→";sidebarToggle.title="Expand sidebar";sidebarToggle.setAttribute("aria-label","Expand sidebar");}
+sidebarToggle.addEventListener("click",()=>{const collapsed=appShell.classList.toggle("sidebar-collapsed");localStorage.setItem("pv_sidebar_collapsed",collapsed?"1":"0");sidebarToggle.textContent=collapsed?"→":"←";sidebarToggle.title=collapsed?"Expand sidebar":"Minimize sidebar";sidebarToggle.setAttribute("aria-label",collapsed?"Expand sidebar":"Minimize sidebar");});
 $("brandExpand").addEventListener("click",()=>{if(!appShell.classList.contains("sidebar-collapsed"))return;appShell.classList.remove("sidebar-collapsed");localStorage.setItem("pv_sidebar_collapsed","0");});
 document.querySelectorAll(".sidebar .nav button").forEach(b=>{const label=b.textContent.trim();if(label)b.title=label;});
 const mobileMenuButton=document.querySelector(".mobile-menu");
