@@ -497,13 +497,11 @@ const fmtBytes = n => {n=Number(n)||0;if(n<1024)return n+" B";if(n<1048576)retur
 const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function askVaultPassword(message,title="Confirm deletion"){return new Promise(resolve=>{const modal=$("passwordConfirmModal"),form=$("passwordConfirmForm"),input=$("passwordConfirmInput");$("passwordConfirmTitle").textContent=title;$("passwordConfirmMessage").textContent=message;input.value="";modal.classList.remove("hidden");input.focus();const cleanup=value=>{modal.classList.add("hidden");form.removeEventListener("submit",submit);$("passwordConfirmCancel").removeEventListener("click",cancel);input.value="";resolve(value);};const submit=e=>{e.preventDefault();if(!input.value){input.focus();return;}cleanup(input.value);};const cancel=()=>cleanup(null);form.addEventListener("submit",submit);$("passwordConfirmCancel").addEventListener("click",cancel);});}
 let toastTimer=null;function toast(message,bad=false){const t=$("toast"),label=document.createElement("span"),close=document.createElement("button");if(toastTimer)clearTimeout(toastTimer);label.className="toast-message";label.textContent=String(message??"");close.className="toast-close";close.type="button";close.title="Close notification";close.setAttribute("aria-label","Close notification");close.textContent="×";close.addEventListener("click",()=>{t.classList.add("hidden");if(toastTimer)clearTimeout(toastTimer);toastTimer=null;});t.replaceChildren(label,close);t.classList.remove("hidden","bad");if(bad)t.classList.add("bad");toastTimer=setTimeout(()=>{t.classList.add("hidden");toastTimer=null;},4500)}
-const DAILY_API_CACHE_PREFIX="pv_daily_api_v2:";
-const DAILY_API_CACHE_MAX_AGE=24*60*60*1000;
-const DAILY_API_CACHE_MAX_CHARS=1200000;
-function jakartaCacheDate(){
- const d=new Date(Date.now()+7*60*60*1000);
- return d.getUTCFullYear()+"-"+String(d.getUTCMonth()+1).padStart(2,"0")+"-"+String(d.getUTCDate()).padStart(2,"0");
-}
+// Persistent metadata cache: entries survive browser restarts and Jakarta date changes.
+// Mutations invalidate the namespace; no file bytes/media are cached here.
+const PERSISTENT_API_CACHE_PREFIX="pv_persistent_api_v3:";
+const PERSISTENT_API_CACHE_MAX_CHARS=1200000;
+const PERSISTENT_API_CACHE_MAX_ENTRIES=40;
 function isBrowserCacheableApi(path){
  try{
   const u=new URL(path,location.origin);
@@ -511,55 +509,59 @@ function isBrowserCacheableApi(path){
    u.pathname==="/api/reports"||u.pathname==="/api/share-links"||u.pathname==="/api/telegram-import/inbox";
  }catch{return false;}
 }
-function readDailyApiCache(key){
+function readPersistentApiCache(key){
  try{
   const raw=localStorage.getItem(key);if(!raw)return null;
   const item=JSON.parse(raw);
-  if(item.day!==jakartaCacheDate()||Date.now()-Number(item.savedAt||0)>DAILY_API_CACHE_MAX_AGE){localStorage.removeItem(key);return null;}
+  if(!item||item.version!==3||!Object.prototype.hasOwnProperty.call(item,"data")){localStorage.removeItem(key);return null;}
+  item.accessedAt=Date.now();
+  try{localStorage.setItem(key,JSON.stringify(item));}catch{}
   return item.data;
  }catch{return null;}
 }
-function pruneDailyApiCache(){
+function prunePersistentApiCache(){
  try{
-  const day=jakartaCacheDate(),entries=[];
+  const entries=[];
   for(let i=0;i<localStorage.length;i++){
-   const key=localStorage.key(i);if(!key||!key.startsWith(DAILY_API_CACHE_PREFIX))continue;
+   const key=localStorage.key(i);if(!key||!key.startsWith(PERSISTENT_API_CACHE_PREFIX))continue;
    const raw=localStorage.getItem(key);let item=null;try{item=JSON.parse(raw||"");}catch{}
-   if(!item||item.day!==day||Date.now()-Number(item.savedAt||0)>DAILY_API_CACHE_MAX_AGE){localStorage.removeItem(key);i--;continue;}
-   entries.push({key,raw:raw||"",savedAt:Number(item.savedAt||0)});
+   if(!item||item.version!==3||!Object.prototype.hasOwnProperty.call(item,"data")){localStorage.removeItem(key);i--;continue;}
+   entries.push({key,raw:raw||"",accessedAt:Number(item.accessedAt||item.savedAt||0)});
   }
   let total=entries.reduce((sum,x)=>sum+x.raw.length,0);
-  entries.sort((a,b)=>a.savedAt-b.savedAt);
-  while((total>DAILY_API_CACHE_MAX_CHARS||entries.length>40)&&entries.length){const item=entries.shift();localStorage.removeItem(item.key);total-=item.raw.length;}
+  entries.sort((a,b)=>a.accessedAt-b.accessedAt);
+  while((total>PERSISTENT_API_CACHE_MAX_CHARS||entries.length>PERSISTENT_API_CACHE_MAX_ENTRIES)&&entries.length){
+   const item=entries.shift();localStorage.removeItem(item.key);total-=item.raw.length;
+  }
  }catch{}
 }
-function writeDailyApiCache(key,data){
+function writePersistentApiCache(key,data){
  try{
-  const raw=JSON.stringify({day:jakartaCacheDate(),savedAt:Date.now(),data});
+  const now=Date.now(),raw=JSON.stringify({version:3,savedAt:now,accessedAt:now,data});
   if(raw.length>350000)return;
-  pruneDailyApiCache();localStorage.setItem(key,raw);pruneDailyApiCache();
+  prunePersistentApiCache();localStorage.setItem(key,raw);prunePersistentApiCache();
  }catch{}
 }
-function invalidateDailyApiCache(){
- try{for(let i=localStorage.length-1;i>=0;i--){const key=localStorage.key(i);if(key&&key.startsWith(DAILY_API_CACHE_PREFIX))localStorage.removeItem(key);}}catch{}
+function invalidatePersistentApiCache(){
+ try{for(let i=localStorage.length-1;i>=0;i--){const key=localStorage.key(i);if(key&&key.startsWith(PERSISTENT_API_CACHE_PREFIX))localStorage.removeItem(key);}}catch{}
 }
 async function api(path,options={}){
  const method=String(options.method||"GET").toUpperCase();
  const cacheable=method==="GET"&&isBrowserCacheableApi(path);
- const cacheKey=cacheable?DAILY_API_CACHE_PREFIX+jakartaCacheDate()+":"+path:"";
- if(cacheable){const cached=readDailyApiCache(cacheKey);if(cached!==null)return cached;}
+ const cacheKey=cacheable?PERSISTENT_API_CACHE_PREFIX+path:"";
+ if(cacheable){const cached=readPersistentApiCache(cacheKey);if(cached!==null)return cached;}
  const headers=new Headers(options.headers||{});if(token)headers.set("Authorization","Bearer "+token);
  const res=await fetch(API_BASE+path,{...options,headers});let data;
  if((res.headers.get("content-type")||"").includes("application/json"))data=await res.json();else data=res;
- if(res.status===401){logout(false);invalidateDailyApiCache();throw new Error(data?.error||"Sesi berakhir. Silakan login kembali.");}
+ if(res.status===401){logout(false);invalidatePersistentApiCache();throw new Error(data?.error||"Sesi berakhir. Silakan login kembali.");}
  if(!res.ok){const error=new Error(data?.error||("API error "+res.status));error.retryAfter=Number(data?.retry_after||0);error.status=res.status;throw error;}
- if(cacheable&&data&&typeof data==="object")writeDailyApiCache(cacheKey,data);
- else if(method!=="GET")invalidateDailyApiCache();
+ if(cacheable&&data&&typeof data==="object")writePersistentApiCache(cacheKey,data);
+ else if(method!=="GET")invalidatePersistentApiCache();
  return data;
 }
 function showLogin(){ $("loginModal").classList.remove("hidden");$("passwordInput").focus(); }
 function hideLogin(){ $("loginModal").classList.add("hidden"); }
-function logout(show=true){invalidateDailyApiCache();token="";localStorage.removeItem("pv_token");sessionStorage.removeItem("pv_token");$("connectionStatus").textContent="● Login required";$("connectionStatus").classList.remove("ok");showLogin();if(show)toast("Anda telah logout.");}
+function logout(show=true){invalidatePersistentApiCache();token="";localStorage.removeItem("pv_token");sessionStorage.removeItem("pv_token");$("connectionStatus").textContent="● Login required";$("connectionStatus").classList.remove("ok");showLogin();if(show)toast("Anda telah logout.");}
 $("loginForm").addEventListener("submit",async e=>{e.preventDefault();$("loginSubmit").disabled=true;$("loginError").textContent="Memeriksa password…";try{const r=await fetch(API_BASE+"/api/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:$("passwordInput").value})});const data=await r.json();if(!r.ok)throw new Error(data.error||"Login gagal");invalidateDailyApiCache();token=data.token;localStorage.setItem("pv_token",token);sessionStorage.removeItem("pv_token");$("passwordInput").value="";$("loginError").textContent="";hideLogin();await initialize();}catch(err){$("loginError").textContent=err.message;}finally{$("loginSubmit").disabled=false;}});
 $("logoutBtn").addEventListener("click",()=>logout());
 async function initialize(){try{await loadDashboard();$("connectionStatus").textContent="● Backend connected";$("connectionStatus").classList.add("ok");}catch(e){$("connectionStatus").textContent="● Connection error";$("connectionStatus").classList.remove("ok");toast(e.message,true);}finally{loadD1Usage();}}
