@@ -5,7 +5,7 @@
  * Variables: ALLOWED_ORIGIN, TELEGRAM_CHAT_ID, TELEGRAM_TOPIC_ID
  * Secrets: VAULT_PASSWORD, SESSION_SECRET, TELEGRAM_BOT_TOKEN
  */
-const VERSION = "1.16.0";
+const VERSION = "1.17.0";
 const MAX_FILE = 20 * 1024 * 1024;
 const SESSION_TTL = 30 * 24 * 60 * 60;
 const STORAGE_TOPICS=Object.freeze({"PROJECT STORAGE":93,"PERSONAL STORAGE":2615,"IPAD STORAGE":2616,"IPHONE STORAGE":2617});
@@ -23,18 +23,11 @@ function cors(origin, env) {
     "Access-Control-Allow-Headers": "Content-Type,Authorization", "Vary": "Origin" };
 }
 
-// Daily response cache. Bind a Cloudflare KV namespace as CACHE to enable it.
-// Cache keys are partitioned by Asia/Jakarta calendar date and a mutation revision.
-function jakartaDateKey(now=Date.now()){
-  const d=new Date(now+7*60*60*1000);
-  return d.getUTCFullYear()+"-"+String(d.getUTCMonth()+1).padStart(2,"0")+"-"+String(d.getUTCDate()).padStart(2,"0");
-}
-function secondsUntilJakartaMidnight(now=Date.now()){
-  const d=new Date(now+7*60*60*1000);
-  const nextMidnightUtc=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()+1)-7*60*60*1000;
-  return Math.max(60,Math.ceil((nextMidnightUtc-now)/1000));
-}
-function isDailyCacheRoute(url){
+// Persistent KV response cache. Cache metadata only; never cache file bytes.
+// Cache entries expire after 30 days as a storage-safety bound. The revision key
+// itself is persistent and changes after every successful mutation.
+const PERSISTENT_CACHE_TTL=30*24*60*60;
+function isPersistentCacheRoute(url){
   const p=url.pathname;
   return p==="/api/folders"||p==="/api/stats"||p==="/api/files"||
     p==="/api/reports"||p==="/api/share-links"||p==="/api/telegram-import/inbox";
@@ -781,22 +774,21 @@ export default { async fetch(req,env) {
   if(origin && origin!==allowed) return reply({error:"Origin not allowed"},403);
   const requestUrl=new URL(req.url);
   const cacheEnabled=!!env.CACHE;
-  const cacheable=req.method==="GET"&&isDailyCacheRoute(requestUrl)&&cacheEnabled;
-  const cacheDate=jakartaDateKey();
-  const revisionKey="ps:v1:"+cacheDate+":revision";
+  const cacheable=req.method==="GET"&&isPersistentCacheRoute(requestUrl)&&cacheEnabled;
+  const revisionKey="ps:v2:revision";
   let cacheKey="";
   if(cacheable&&await authenticated(req,env)){
     try{
       const revision=await env.CACHE.get(revisionKey)||"0";
-      cacheKey="ps:v1:"+cacheDate+":r"+revision+":"+requestUrl.pathname+requestUrl.search;
+      cacheKey="ps:v2:r"+revision+":"+requestUrl.pathname+requestUrl.search;
       const cached=await env.CACHE.get(cacheKey);
       if(cached){
-        console.info("PERSONAL_STORAGE_KV_HIT",{route:requestUrl.pathname,date:cacheDate});
+        console.info("PERSONAL_STORAGE_KV_HIT",{route:requestUrl.pathname,cache:"persistent"});
         const h=new Headers({"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store"});
         for(const [k,v] of Object.entries(cors(origin,env)))h.set(k,v);
         return new Response(cached,{status:200,headers:h});
       }
-      console.info("PERSONAL_STORAGE_KV_MISS",{route:requestUrl.pathname,date:cacheDate});
+      console.info("PERSONAL_STORAGE_KV_MISS",{route:requestUrl.pathname,cache:"persistent"});
     }catch(cacheError){console.warn("PERSONAL_STORAGE_KV_CACHE_READ_FAILED",String(cacheError?.message||cacheError));}
   }
   let response;
@@ -812,13 +804,12 @@ export default { async fetch(req,env) {
   }
   if(cacheEnabled&&response.ok){
     try{
-      const ttl=secondsUntilJakartaMidnight();
       if(cacheKey){
-        await env.CACHE.put(cacheKey,await response.clone().text(),{expirationTtl:ttl});
-        console.info("PERSONAL_STORAGE_KV_WRITE_SUCCESS",{route:requestUrl.pathname,ttl_seconds:ttl});
+        await env.CACHE.put(cacheKey,await response.clone().text(),{expirationTtl:PERSISTENT_CACHE_TTL});
+        console.info("PERSONAL_STORAGE_KV_WRITE_SUCCESS",{route:requestUrl.pathname,ttl_seconds:PERSISTENT_CACHE_TTL});
       }else if(isCacheMutation(req,requestUrl)){
-        await env.CACHE.put(revisionKey,crypto.randomUUID(),{expirationTtl:ttl});
-        console.info("PERSONAL_STORAGE_KV_INVALIDATED",{route:requestUrl.pathname,ttl_seconds:ttl});
+        await env.CACHE.put(revisionKey,crypto.randomUUID());
+        console.info("PERSONAL_STORAGE_KV_INVALIDATED",{route:requestUrl.pathname,revision:"updated"});
       }
     }catch(cacheError){console.warn("PERSONAL_STORAGE_KV_CACHE_WRITE_FAILED",String(cacheError?.message||cacheError));}
   }
