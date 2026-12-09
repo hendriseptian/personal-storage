@@ -719,10 +719,10 @@ let fileSortKey="name",fileSortDirection="asc";
 function sortFileRows(rows){const getExt=name=>{const n=String(name||"").toLowerCase();const i=n.lastIndexOf(".");return i>0?n.slice(i+1):"";};return [...rows].sort((a,b)=>{let cmp=0;if(fileSortKey==="date"){cmp=String(a.uploaded_at||"").localeCompare(String(b.uploaded_at||""));}else if(fileSortKey==="size"){cmp=Number(a.file_size||0)-Number(b.file_size||0);}else if(fileSortKey==="type"){cmp=getExt(a.original_filename).localeCompare(getExt(b.original_filename))||String(a.original_filename||"").localeCompare(String(b.original_filename||""),undefined,{numeric:true,sensitivity:"base"});}else{cmp=String(a.original_filename||"").localeCompare(String(b.original_filename||""),undefined,{numeric:true,sensitivity:"base"});}return fileSortDirection==="asc"?cmp:-cmp;});}
 async function loadFiles(){
  const requestedFolder=activeFolder,q=$("searchInput").value.trim(),params=new URLSearchParams();if(q)params.set("q",q);const scopedView=currentView==="files"&&requestedFolder;if(scopedView)params.set("folder",requestedFolder);
- const r=await api("/api/files?"+params.toString());if(scopedView&&requestedFolder!==activeFolder)return;let rows=sortFileRows(r.files||[]);
+ const r=currentView==="folders"?{files:[]}:await api("/api/files?"+params.toString());if(scopedView&&requestedFolder!==activeFolder)return;let rows=sortFileRows(r.files||[]);
  if(currentView==="dashboard"||currentView==="recent"){rows=[...rows].sort((a,b)=>String(b.uploaded_at||"").localeCompare(String(a.uploaded_at||"")));rows=rows.slice(0,currentView==="dashboard"?8:50);}
  const folderDepth=activeFolder?activeFolder.split("/").length:0;
- const childFolders=allFolders.filter(f=>{const parts=String(f.folder_path||"").split("/");return parts.length===folderDepth+1&&parts.slice(0,-1).join("/")===activeFolder&&(!q||f.folder_name.toLowerCase().includes(q.toLowerCase()));});
+ const childFolders=(currentView==="dashboard"||currentView==="recent"||(currentView==="files"&&!activeFolder))?[]:allFolders.filter(f=>{const parts=String(f.folder_path||"").split("/");return parts.length===folderDepth+1&&parts.slice(0,-1).join("/")===activeFolder&&(!q||f.folder_name.toLowerCase().includes(q.toLowerCase()));});
  const body=$("fileTable");let html="";
  window.currentFileRows=rows;selectedDownloadIds.clear();
  if(currentView==="folders"){
