@@ -14,7 +14,7 @@ Cache Worker aktif setelah binding KV tersedia. Tanpa binding ini, Worker tetap 
 2. Buat namespace, misalnya `PERSONAL_STORAGE_CACHE`.
 3. Buka Worker API Personal Storage (`personal-vault-api`) → Settings → Bindings.
 4. Tambahkan binding bertipe KV Namespace:
-   - Variable name: `PS_CACHE`
+   - Variable name: `CACHE`
    - KV namespace: `PERSONAL_STORAGE_CACHE`
 5. Save dan deploy Worker versi terbaru.
 
