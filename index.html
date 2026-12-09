@@ -337,6 +337,45 @@ main{min-width:0}
  .grid-main.explorer-wide{display:flex!important;flex-direction:column!important}
  .grid-main.explorer-wide #filesPanel{width:100%!important}
 }
+
+/* Mobile icon sidebar: show only the total Telegram storage figure. */
+@media(max-width:700px){
+ .app.mobile-nav-open .sidebar .side-bottom{
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:center!important;
+  justify-content:center!important;
+  width:100%!important;
+  margin: auto 0 2px!important;
+  padding:5px 0!important;
+  border:0!important;
+  border-top:1px solid var(--line)!important;
+  border-radius:0!important;
+  background:transparent!important;
+  box-sizing:border-box!important;
+ }
+ .app.mobile-nav-open .sidebar .side-bottom>strong,
+ .app.mobile-nav-open .sidebar .side-bottom>p,
+ .app.mobile-nav-open .sidebar .side-storage-head,
+ .app.mobile-nav-open .sidebar .side-storage-note{display:none!important}
+ .app.mobile-nav-open .sidebar .side-storage{
+  display:block!important;
+  width:100%!important;
+  margin:0!important;
+  padding:0!important;
+  border:0!important;
+  text-align:center!important;
+ }
+ .app.mobile-nav-open .sidebar .side-storage-value{
+  display:block!important;
+  margin:0!important;
+  font-size:10px!important;
+  line-height:1.2!important;
+  letter-spacing:-.04em!important;
+  white-space:nowrap!important;
+  overflow:visible!important;
+ }
+}
 </style><link rel="icon" type="image/png" sizes="32x32" href="./favicon.png">
 <link rel="shortcut icon" href="./favicon.png">
 </head>
