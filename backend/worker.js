@@ -753,10 +753,12 @@ export default { async fetch(req,env) {
       cacheKey="ps:v1:"+cacheDate+":r"+revision+":"+requestUrl.pathname+requestUrl.search;
       const cached=await env.CACHE.get(cacheKey);
       if(cached){
+        console.info("PERSONAL_STORAGE_KV_HIT",{route:requestUrl.pathname,date:cacheDate});
         const h=new Headers({"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store"});
         for(const [k,v] of Object.entries(cors(origin,env)))h.set(k,v);
         return new Response(cached,{status:200,headers:h});
       }
+      console.info("PERSONAL_STORAGE_KV_MISS",{route:requestUrl.pathname,date:cacheDate});
     }catch(cacheError){console.warn("PERSONAL_STORAGE_KV_CACHE_READ_FAILED",String(cacheError?.message||cacheError));}
   }
   let response;
@@ -775,8 +777,10 @@ export default { async fetch(req,env) {
       const ttl=secondsUntilJakartaMidnight();
       if(cacheKey){
         await env.CACHE.put(cacheKey,await response.clone().text(),{expirationTtl:ttl});
+        console.info("PERSONAL_STORAGE_KV_WRITE_SUCCESS",{route:requestUrl.pathname,ttl_seconds:ttl});
       }else if(isCacheMutation(req,requestUrl)){
         await env.CACHE.put(revisionKey,crypto.randomUUID(),{expirationTtl:ttl});
+        console.info("PERSONAL_STORAGE_KV_INVALIDATED",{route:requestUrl.pathname,ttl_seconds:ttl});
       }
     }catch(cacheError){console.warn("PERSONAL_STORAGE_KV_CACHE_WRITE_FAILED",String(cacheError?.message||cacheError));}
   }
