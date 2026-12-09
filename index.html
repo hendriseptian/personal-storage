@@ -622,9 +622,18 @@ function openFolder(path,options={}){
  const viewBeforeOpen=currentView;
  if(viewBeforeOpen==="files")document.querySelector(".grid-main")?.classList.add("explorer-wide");
  $("filesPanel").classList.remove("hidden");
- if(viewBeforeOpen==="dashboard"){$("folderPanel").classList.remove("hidden");document.querySelector(".stats").classList.remove("hidden");document.querySelector(".explorer-file-toolbar").classList.add("hidden");}
- else if(viewBeforeOpen==="folders"){$("folderPanel").classList.add("hidden");document.querySelector(".stats").classList.add("hidden");document.querySelector(".explorer-file-toolbar").classList.add("hidden");}
- else {$("folderPanel").classList.add("hidden");document.querySelector(".stats").classList.add("hidden");document.querySelector(".explorer-file-toolbar").classList.remove("hidden");}
+ // Opening a folder must expose the complete file-action toolbar regardless of
+ // whether navigation started from Dashboard, Folders, All Files, or Recent Files.
+ if(viewBeforeOpen==="dashboard"){
+  $("folderPanel").classList.remove("hidden");
+  document.querySelector(".stats").classList.remove("hidden");
+ }else{
+  $("folderPanel").classList.add("hidden");
+  document.querySelector(".stats").classList.add("hidden");
+ }
+ document.querySelector(".explorer-file-toolbar").classList.remove("hidden");
+ ["selectAllFiles","explorerUploadFiles","explorerUploadFolder"].forEach(id=>$(id)?.classList.remove("hidden"));
+ $("explorerUploadFolderTop").classList.remove("hidden");
  document.querySelector(".explorer-toolbar").classList.remove("hidden");
  path=String(path||"").replace(/^\/+|\/+$/g,"");
  const push=options.push!==false;
