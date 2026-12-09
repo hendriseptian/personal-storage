@@ -23,7 +23,7 @@ function cors(origin, env) {
     "Access-Control-Allow-Headers": "Content-Type,Authorization", "Vary": "Origin" };
 }
 
-// Daily response cache. Bind a Cloudflare KV namespace as PS_CACHE to enable it.
+// Daily response cache. Bind a Cloudflare KV namespace as CACHE to enable it.
 // Cache keys are partitioned by Asia/Jakarta calendar date and a mutation revision.
 function jakartaDateKey(now=Date.now()){
   const d=new Date(now+7*60*60*1000);
@@ -742,16 +742,16 @@ export default { async fetch(req,env) {
   if(req.method==="OPTIONS") return origin===allowed?new Response(null,{status:204,headers:cors(origin,env)}):new Response(null,{status:403});
   if(origin && origin!==allowed) return reply({error:"Origin not allowed"},403);
   const requestUrl=new URL(req.url);
-  const cacheEnabled=!!env.PS_CACHE;
+  const cacheEnabled=!!env.CACHE;
   const cacheable=req.method==="GET"&&isDailyCacheRoute(requestUrl)&&cacheEnabled;
   const cacheDate=jakartaDateKey();
   const revisionKey="ps:v1:"+cacheDate+":revision";
   let cacheKey="";
   if(cacheable&&await authenticated(req,env)){
     try{
-      const revision=await env.PS_CACHE.get(revisionKey)||"0";
+      const revision=await env.CACHE.get(revisionKey)||"0";
       cacheKey="ps:v1:"+cacheDate+":r"+revision+":"+requestUrl.pathname+requestUrl.search;
-      const cached=await env.PS_CACHE.get(cacheKey);
+      const cached=await env.CACHE.get(cacheKey);
       if(cached){
         const h=new Headers({"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store"});
         for(const [k,v] of Object.entries(cors(origin,env)))h.set(k,v);
@@ -774,9 +774,9 @@ export default { async fetch(req,env) {
     try{
       const ttl=secondsUntilJakartaMidnight();
       if(cacheKey){
-        await env.PS_CACHE.put(cacheKey,await response.clone().text(),{expirationTtl:ttl});
+        await env.CACHE.put(cacheKey,await response.clone().text(),{expirationTtl:ttl});
       }else if(isCacheMutation(req,requestUrl)){
-        await env.PS_CACHE.put(revisionKey,crypto.randomUUID(),{expirationTtl:ttl});
+        await env.CACHE.put(revisionKey,crypto.randomUUID(),{expirationTtl:ttl});
       }
     }catch(cacheError){console.warn("PERSONAL_STORAGE_KV_CACHE_WRITE_FAILED",String(cacheError?.message||cacheError));}
   }
