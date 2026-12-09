@@ -149,6 +149,12 @@ async function telegramImportWebhook(req, env) {
         Number(media.file_size || 0), String(message.caption || "").slice(0,1000),
         Number(message.date || 0)
       ).run();
+    // A Telegram webhook is an external mutation: advance the persistent cache
+    // revision so other devices do not keep serving an old inbox snapshot.
+    if(env.CACHE) {
+      try { await env.CACHE.put("ps:v2:revision",crypto.randomUUID()); }
+      catch(cacheError) { console.warn("PERSONAL_STORAGE_KV_WEBHOOK_INVALIDATION_FAILED",String(cacheError?.message||cacheError)); }
+    }
     return reply({ok:true,received:true,media_type:message.document?"document":message.video?"video":message.animation?"animation":message.audio?"audio":message.voice?"voice":message.video_note?"video_note":"photo"});
   } catch (e) {
     console.error("TELEGRAM_IMPORT_WEBHOOK_FAILED", {
