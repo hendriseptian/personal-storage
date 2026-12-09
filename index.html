@@ -619,7 +619,13 @@ async function loadFolders(){
 function renderExplorerBreadcrumb(){const box=$("explorerBreadcrumb");if(!box)return;const parts=activeFolder?activeFolder.split("/"):[];box.innerHTML='<button type="button" data-path="">PERSONAL STORAGE</button>'+parts.map((part,i)=>'<span>›</span><button type="button" data-path="'+esc(parts.slice(0,i+1).join("/"))+'">'+esc(part)+'</button>').join("");box.querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>openFolder(b.dataset.path||"")));}
 let folderNavigationToken=0;
 function openFolder(path,options={}){
- currentView="files";document.querySelector(".grid-main")?.classList.add("explorer-wide");document.querySelectorAll("[data-view]").forEach(b=>b.classList.toggle("active",b.dataset.view==="files"));$("folderPanel").classList.add("hidden");document.querySelector(".stats").classList.add("hidden");$("filesPanel").classList.remove("hidden");document.querySelector(".explorer-toolbar").classList.remove("hidden");document.querySelector(".explorer-file-toolbar").classList.remove("hidden");
+ const viewBeforeOpen=currentView;
+ if(viewBeforeOpen==="files")document.querySelector(".grid-main")?.classList.add("explorer-wide");
+ $("filesPanel").classList.remove("hidden");
+ if(viewBeforeOpen==="dashboard"){$("folderPanel").classList.remove("hidden");document.querySelector(".stats").classList.remove("hidden");document.querySelector(".explorer-file-toolbar").classList.add("hidden");}
+ else if(viewBeforeOpen==="folders"){$("folderPanel").classList.add("hidden");document.querySelector(".stats").classList.add("hidden");document.querySelector(".explorer-file-toolbar").classList.add("hidden");}
+ else {$("folderPanel").classList.add("hidden");document.querySelector(".stats").classList.add("hidden");document.querySelector(".explorer-file-toolbar").classList.remove("hidden");}
+ document.querySelector(".explorer-toolbar").classList.remove("hidden");
  path=String(path||"").replace(/^\/+|\/+$/g,"");
  const push=options.push!==false;
  if(push){const hash=path?"#folder="+encodeURIComponent(path):"";history.pushState({pvFolder:path},"",location.pathname+location.search+hash);}
@@ -780,14 +786,14 @@ async function downloadSelectedQueue(){
 let fileSortKey="name",fileSortDirection="asc";
 function sortFileRows(rows){const getExt=name=>{const n=String(name||"").toLowerCase();const i=n.lastIndexOf(".");return i>0?n.slice(i+1):"";};return [...rows].sort((a,b)=>{let cmp=0;if(fileSortKey==="date"){cmp=String(a.uploaded_at||"").localeCompare(String(b.uploaded_at||""));}else if(fileSortKey==="size"){cmp=Number(a.file_size||0)-Number(b.file_size||0);}else if(fileSortKey==="type"){cmp=getExt(a.original_filename).localeCompare(getExt(b.original_filename))||String(a.original_filename||"").localeCompare(String(b.original_filename||""),undefined,{numeric:true,sensitivity:"base"});}else{cmp=String(a.original_filename||"").localeCompare(String(b.original_filename||""),undefined,{numeric:true,sensitivity:"base"});}return fileSortDirection==="asc"?cmp:-cmp;});}
 async function loadFiles(){
- const requestedFolder=activeFolder,q=$("searchInput").value.trim(),params=new URLSearchParams();if(q)params.set("q",q);const scopedView=currentView==="files"&&requestedFolder;if(scopedView)params.set("folder",requestedFolder);
- const r=currentView==="folders"?{files:[]}:await api("/api/files?"+params.toString());if(scopedView&&requestedFolder!==activeFolder)return;let rows=sortFileRows(r.files||[]);
- if(currentView==="dashboard"||currentView==="recent"){rows=[...rows].sort((a,b)=>String(b.uploaded_at||"").localeCompare(String(a.uploaded_at||"")));rows=rows.slice(0,currentView==="dashboard"?8:50);}
+ const requestedFolder=activeFolder,q=$("searchInput").value.trim(),params=new URLSearchParams();if(q)params.set("q",q);const scopedView=!!requestedFolder&&currentView!=="recent";if(scopedView)params.set("folder",requestedFolder);
+ const r=currentView==="folders"&&!requestedFolder?{files:[]}:await api("/api/files?"+params.toString());if(scopedView&&requestedFolder!==activeFolder)return;let rows=sortFileRows(r.files||[]);
+ if(currentView==="dashboard"&&!requestedFolder){rows=[...rows].sort((a,b)=>String(b.uploaded_at||"").localeCompare(String(a.uploaded_at||"")));rows=rows.slice(0,8);}else if(currentView==="recent"){rows=[...rows].sort((a,b)=>String(b.uploaded_at||"").localeCompare(String(a.uploaded_at||"")));rows=rows.slice(0,50);}
  const folderDepth=activeFolder?activeFolder.split("/").length:0;
- const childFolders=(currentView==="dashboard"||currentView==="recent"||(currentView==="files"&&!activeFolder))?[]:allFolders.filter(f=>{const parts=String(f.folder_path||"").split("/");return parts.length===folderDepth+1&&parts.slice(0,-1).join("/")===activeFolder&&(!q||f.folder_name.toLowerCase().includes(q.toLowerCase()));});
+ const childFolders=(currentView==="recent"||(currentView==="dashboard"&&!requestedFolder)||(currentView==="files"&&!activeFolder)||(currentView==="folders"&&!activeFolder))?[]:allFolders.filter(f=>{const parts=String(f.folder_path||"").split("/");return parts.length===folderDepth+1&&parts.slice(0,-1).join("/")===activeFolder&&(!q||f.folder_name.toLowerCase().includes(q.toLowerCase()));});
  const body=$("fileTable");let html="";
  window.currentFileRows=rows;selectedDownloadIds.clear();
- if(currentView==="folders"){
+ if(currentView==="folders"&&!activeFolder){
   const directory=allFolders.filter(f=>!q||String(f.folder_path||"").toLowerCase().includes(q.toLowerCase())).sort((a,b)=>String(a.folder_path||"").localeCompare(String(b.folder_path||""),undefined,{numeric:true,sensitivity:"base"}));
   $("fileCountTag").textContent=directory.length+" folders";
   directory.forEach(f=>{html+='<tr class="folder-entry" data-folder-path="'+esc(f.folder_path)+'"><td></td><td><span class="folder-entry-icon">📁</span>'+esc(f.folder_name)+'</td><td>'+esc(f.folder_path)+'</td><td>—</td><td>—</td><td><span class="tag">'+Number(f.file_count||0)+' files</span></td><td><button class="btn" type="button">Open ›</button></td></tr>';});
