@@ -272,6 +272,13 @@ async function api(req, env) {
   }
   if (!(await authenticated(req,env))) return reply({error:"Unauthorized"},401);
 
+  // Lightweight cross-device cache revision check: KV only, no D1 reads.
+  if(m==="GET"&&u.pathname==="/api/cache-revision"){
+    let revision="0";
+    if(env.CACHE){try{revision=await env.CACHE.get("ps:v2:revision")||"0";}catch(e){console.warn("CACHE_REVISION_READ_FAILED",String(e?.message||e));}}
+    return reply({revision});
+  }
+
   if(m==="GET"&&u.pathname==="/api/usage"){
     const accountId=String(env.CF_ACCOUNT_ID||"").trim();
     const databaseId=String(env.D1_DATABASE_ID||"").trim();
