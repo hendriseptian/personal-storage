@@ -499,7 +499,7 @@ function askVaultPassword(message,title="Confirm deletion"){return new Promise(r
 let toastTimer=null;function toast(message,bad=false){const t=$("toast"),label=document.createElement("span"),close=document.createElement("button");if(toastTimer)clearTimeout(toastTimer);label.className="toast-message";label.textContent=String(message??"");close.className="toast-close";close.type="button";close.title="Close notification";close.setAttribute("aria-label","Close notification");close.textContent="×";close.addEventListener("click",()=>{t.classList.add("hidden");if(toastTimer)clearTimeout(toastTimer);toastTimer=null;});t.replaceChildren(label,close);t.classList.remove("hidden","bad");if(bad)t.classList.add("bad");toastTimer=setTimeout(()=>{t.classList.add("hidden");toastTimer=null;},4500)}
 // Persistent metadata cache: entries survive browser restarts and Jakarta date changes.
 // Mutations invalidate the namespace; no file bytes/media are cached here.
-const PERSISTENT_API_CACHE_PREFIX="pv_persistent_api_v3:";
+const PERSISTENT_API_CACHE_PREFIX="pv_persistent_api_v4:";
 const PERSISTENT_API_CACHE_MAX_CHARS=1200000;
 const PERSISTENT_API_CACHE_MAX_ENTRIES=40;
 function isBrowserCacheableApi(path){
@@ -545,18 +545,32 @@ function writePersistentApiCache(key,data){
 function invalidatePersistentApiCache(){
  try{for(let i=localStorage.length-1;i>=0;i--){const key=localStorage.key(i);if(key&&key.startsWith(PERSISTENT_API_CACHE_PREFIX))localStorage.removeItem(key);}}catch{}
 }
+let persistentApiRevision="",persistentApiRevisionAt=0;
+async function getPersistentApiRevision(){
+ if(persistentApiRevision&&Date.now()-persistentApiRevisionAt<10000)return persistentApiRevision;
+ const headers=new Headers();if(token)headers.set("Authorization","Bearer "+token);
+ try{
+  const res=await fetch(API_BASE+"/api/cache-revision",{method:"GET",headers,cache:"no-store"});
+  if(!res.ok)return "";
+  const data=await res.json();persistentApiRevision=String(data.revision||"0");persistentApiRevisionAt=Date.now();
+  return persistentApiRevision;
+ }catch(error){console.warn("Persistent cache revision unavailable; bypassing local cache:",error);return "";}
+}
 async function api(path,options={}){
  const method=String(options.method||"GET").toUpperCase();
  const cacheable=method==="GET"&&isBrowserCacheableApi(path);
- const cacheKey=cacheable?PERSISTENT_API_CACHE_PREFIX+path:"";
- if(cacheable){const cached=readPersistentApiCache(cacheKey);if(cached!==null)return cached;}
  const headers=new Headers(options.headers||{});if(token)headers.set("Authorization","Bearer "+token);
+ let cacheKey="";
+ if(cacheable){
+  const revision=await getPersistentApiRevision();
+  if(revision){cacheKey=PERSISTENT_API_CACHE_PREFIX+revision+":"+path;const cached=readPersistentApiCache(cacheKey);if(cached!==null)return cached;}
+ }
  const res=await fetch(API_BASE+path,{...options,headers});let data;
  if((res.headers.get("content-type")||"").includes("application/json"))data=await res.json();else data=res;
- if(res.status===401){logout(false);invalidatePersistentApiCache();throw new Error(data?.error||"Sesi berakhir. Silakan login kembali.");}
+ if(res.status===401){logout(false);invalidatePersistentApiCache();persistentApiRevision="";throw new Error(data?.error||"Sesi berakhir. Silakan login kembali.");}
  if(!res.ok){const error=new Error(data?.error||("API error "+res.status));error.retryAfter=Number(data?.retry_after||0);error.status=res.status;throw error;}
- if(cacheable&&data&&typeof data==="object")writePersistentApiCache(cacheKey,data);
- else if(method!=="GET")invalidatePersistentApiCache();
+ if(cacheable&&cacheKey&&data&&typeof data==="object")writePersistentApiCache(cacheKey,data);
+ else if(method!=="GET"){invalidatePersistentApiCache();persistentApiRevision="";}
  return data;
 }
 function showLogin(){ $("loginModal").classList.remove("hidden");$("passwordInput").focus(); }
