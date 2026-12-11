@@ -83,7 +83,7 @@ async function ensureFolder(db, path) {
   await db.prepare("INSERT OR IGNORE INTO project_folders(parent_id,folder_name,folder_path) VALUES(?,?,?)")
     .bind(parent,name,path).run();
   const row = await db.prepare("SELECT id FROM project_folders WHERE folder_path=?").bind(path).first();
-  if (!row) throw new Error("Folder tidak dapat dibuat atau ditemukan: " + path);
+  if (!row) throw new Error("Could not create or find folder: " + path);
   return row.id;
 }
 
@@ -91,7 +91,7 @@ async function telegramImportWebhook(req, env) {
   const expected = String(env.TELEGRAM_IMPORT_WEBHOOK_SECRET || "");
   const supplied = String(req.headers.get("X-Telegram-Bot-Api-Secret-Token") || "");
   if (!expected || supplied !== expected) return reply({error:"Webhook unauthorized"},401);
-  if (!env.TELEGRAM_IMPORT_CHAT_ID) return reply({error:"TELEGRAM_IMPORT_CHAT_ID belum dikonfigurasi"},503);
+  if (!env.TELEGRAM_IMPORT_CHAT_ID) return reply({error:"TELEGRAM_IMPORT_CHAT_ID is not configured"},503);
 
   const update = await req.json().catch(() => null);
   if (!update || !Number.isInteger(Number(update.update_id))) return reply({ok:true,ignored:true});
@@ -240,7 +240,7 @@ async function api(req, env) {
   if (m==="POST" && u.pathname==="/api/login") {
     const body=await req.json().catch(()=>null);
     if (!env.VAULT_PASSWORD || !env.SESSION_SECRET) return reply({error:"Auth secrets not configured"},500);
-    if (body?.password!==env.VAULT_PASSWORD) return reply({error:"Password tidak sesuai"},401);
+    if (body?.password!==env.VAULT_PASSWORD) return reply({error:"Incorrect password"},401);
     return reply({ok:true,token:await issueToken(env),expires_in:SESSION_TTL});
   }
 
@@ -436,9 +436,9 @@ async function api(req, env) {
     const body=await req.json().catch(()=>null);
     const supplied=String(body?.password||"");
     const expected=String(env.VAULT_PASSWORD||"");
-    if(!expected||!supplied||supplied.length>256||supplied!==expected)return reply({error:"Password salah. Laporan tidak dihapus."},401);
+    if(!expected||!supplied||supplied.length>256||supplied!==expected)return reply({error:"Incorrect password. Reports were not deleted."},401);
     const result=await env.DB.prepare("DELETE FROM project_upload_errors").run();
-    return reply({ok:true,deleted:result.meta?.changes||0,message:"Semua laporan kegagalan upload berhasil dihapus. File di Telegram dan indeks file tidak terpengaruh."});
+    return reply({ok:true,deleted:result.meta?.changes||0,message:"All upload failure reports deleted. Telegram files and the file index were not affected."});
   }
   if (m==="GET" && u.pathname==="/api/reports") {
     const r=await env.DB.prepare("SELECT e.id,e.job_id,e.relative_path,e.error_message,e.attempt_count,e.status,e.created_at,'' folder_path FROM project_upload_errors e ORDER BY e.created_at DESC,e.id DESC LIMIT 500").all();;
@@ -483,12 +483,12 @@ async function api(req, env) {
       const dup=await env.DB.prepare("SELECT id FROM project_files WHERE folder_id IS ? AND original_filename=? AND id<>?").bind(row.folder_id,newName,id).first();if(dup)return reply({error:"A file with that name already exists in the destination folder."},409);
       await env.DB.prepare("UPDATE project_files SET original_filename=?,relative_path=? WHERE id=?").bind(newName,next,id).run();
       await env.DB.prepare("UPDATE project_telegram_inbox SET original_filename=? WHERE imported_file_id=?").bind(newName,id).run();
-      return reply({ok:true,message:"Nama file berhasil diperbarui.",id,new_name:newName});
+      return reply({ok:true,message:"File renamed successfully.",id,new_name:newName});
     }
     if(kind==="folder"){
       let path;try{path=cleanPath(body?.path||"");}catch(e){return reply({error:e.message},400);}
       if(!path||Object.prototype.hasOwnProperty.call(STORAGE_TOPICS,path))return reply({error:"Main storage roots cannot be renamed."},400);
-      const current=await env.DB.prepare("SELECT * FROM project_folders WHERE folder_path=?").bind(path).first();if(!current)return reply({error:"Folder tidak ditemukan."},404);
+      const current=await env.DB.prepare("SELECT * FROM project_folders WHERE folder_path=?").bind(path).first();if(!current)return reply({error:"Folder not found."},404);
       const parentPath=path.split("/").slice(0,-1).join("/"),nextPath=cleanPath([parentPath,newName].filter(Boolean).join("/"));
       const exists=await env.DB.prepare("SELECT id FROM project_folders WHERE folder_path=? AND id<>?").bind(nextPath,current.id).first();if(exists)return reply({error:"A folder with that name already exists."},409);
       const descendants=await env.DB.prepare("SELECT id,folder_path,folder_name,parent_id FROM project_folders WHERE folder_path=? OR folder_path LIKE ? ORDER BY LENGTH(folder_path)").bind(path,path+"/%").all();
@@ -506,14 +506,14 @@ async function api(req, env) {
     let files=[],folderRows=[],sourcePath="",newFolderPath="";
     if(kind==="file"){
       const ids=[...new Set((Array.isArray(body?.ids)?body.ids:[body?.id]).map(Number).filter(x=>Number.isSafeInteger(x)&&x>0))];
-      if(!ids.length||ids.length>100)return reply({error:"Pilih 1 sampai 100 file."},400);
+      if(!ids.length||ids.length>100)return reply({error:"Select 1 to 100 files."},400);
       const found=await env.DB.prepare("SELECT p.*,f.folder_path FROM project_files p LEFT JOIN project_folders f ON f.id=p.folder_id WHERE p.id IN ("+ids.map(()=>"?").join(",")+")").bind(...ids).all();files=found.results||[];
       if(files.length!==ids.length)return reply({error:"One or more files could not be found."},404);
     }else if(kind==="folder"){
       try{sourcePath=cleanPath(body?.source_path||"");}catch(e){return reply({error:e.message},400);}
-      if(!sourcePath||Object.prototype.hasOwnProperty.call(STORAGE_TOPICS,sourcePath))return reply({error:"Storage utama tidak dapat dipindahkan."},400);
+      if(!sourcePath||Object.prototype.hasOwnProperty.call(STORAGE_TOPICS,sourcePath))return reply({error:"Main storage roots cannot be moved."},400);
       if(target===sourcePath||target.startsWith(sourcePath+"/"))return reply({error:"A folder cannot be moved into itself or one of its subfolders."},400);
-      const source=await env.DB.prepare("SELECT * FROM project_folders WHERE folder_path=?").bind(sourcePath).first();if(!source)return reply({error:"Folder tidak ditemukan."},404);
+      const source=await env.DB.prepare("SELECT * FROM project_folders WHERE folder_path=?").bind(sourcePath).first();if(!source)return reply({error:"Folder not found."},404);
       const folderResult=await env.DB.prepare("SELECT * FROM project_folders WHERE folder_path=? OR folder_path LIKE ? ORDER BY LENGTH(folder_path)").bind(sourcePath,sourcePath+"/%").all();folderRows=folderResult.results||[];
       newFolderPath=cleanPath([target,source.folder_name].filter(Boolean).join("/"));
       const collision=await env.DB.prepare("SELECT id FROM project_folders WHERE folder_path=?").bind(newFolderPath).first();if(collision)return reply({error:"A folder with the same name already exists in the destination."},409);
@@ -550,7 +550,7 @@ async function api(req, env) {
             }catch{return false;}
           }));
           const rollbackFailures=cleanupResults.filter(ok=>!ok).length;
-          return reply({error:"Move cancelled at file "+failed.row.original_filename+". Telegram: "+(failed.data?.description||"copyMessage gagal")+". The source file was not deleted."+(rollbackFailures?(" Namun "+rollbackFailures+" salinan sementara gagal dibersihkan."): " Salinan sementara berhasil dibersihkan.")},502);
+          return reply({error:"Move cancelled at file "+failed.row.original_filename+". Telegram: "+(failed.data?.description||"copyMessage failed")+". The source file was not deleted."+(rollbackFailures?(" However, "+rollbackFailures+" temporary copies could not be cleaned up."): " Temporary copies were cleaned up.")},502);
         }
       }
       // Only update metadata after every Telegram copy has succeeded.
@@ -590,18 +590,18 @@ async function api(req, env) {
     const supplied=String(authBody?.password||"");
     const expected=String(env.VAULT_PASSWORD||"");
     if(!expected||!supplied||supplied.length>256||supplied!==expected){
-      return reply({error:"Password salah. Folder tidak dihapus."},401);
+      return reply({error:"Incorrect password. Folder was not deleted."},401);
     }
     const raw=u.searchParams.get("path")||"";
     let path; try { path=cleanPath(raw); } catch(e) { return reply({error:e.message},400); }
     if (!path) return reply({error:"The root folder cannot be deleted."},400);
-    if(Object.prototype.hasOwnProperty.call(STORAGE_TOPICS,path))return reply({error:"Storage utama tidak dapat dihapus."},400);
+    if(Object.prototype.hasOwnProperty.call(STORAGE_TOPICS,path))return reply({error:"Main storage roots cannot be deleted."},400);
     const folder=await env.DB.prepare("SELECT id,folder_path FROM project_folders WHERE folder_path=?").bind(path).first();
-    if(!folder) return reply({error:"Folder tidak ditemukan."},404);
+    if(!folder) return reply({error:"Folder not found."},404);
     const descendants=await env.DB.prepare("SELECT id,folder_path FROM project_folders WHERE folder_path=? OR folder_path LIKE ? ORDER BY LENGTH(folder_path) DESC").bind(path,path+"/%").all();
     const folderRows=descendants.results||[];
     const folderIds=folderRows.map(x=>x.id);
-    if(!folderIds.length)return reply({error:"Folder tidak ditemukan."},404);
+    if(!folderIds.length)return reply({error:"Folder not found."},404);
     const placeholders=folderIds.map(()=>"?").join(",");
     const filesResult=await env.DB.prepare("SELECT id,telegram_chat_id,telegram_message_id,telegram_bot_source,original_filename,folder_id FROM project_files WHERE folder_id IN ("+placeholders+") ORDER BY id").bind(...folderIds).all();
     const fileRows=filesResult.results||[];
@@ -635,8 +635,8 @@ async function api(req, env) {
     return reply({
       ok:complete,
       message:complete
-        ?"Folder dan seluruh isinya berhasil dihapus."
-        :"Sebagian file gagal dihapus dari Telegram. File yang gagal dan folder induknya tetap dipertahankan.",
+        ?"Folder and all its contents deleted successfully."
+        :"Some files could not be deleted from Telegram. Failed files and their parent folders were retained.",
       path,deleted_files:deletedFiles,deleted_folders:deletedFolders,
       failed_files:failed.length,failures:failed.slice(0,30)
     },complete?200:207);
@@ -652,7 +652,7 @@ async function api(req, env) {
   if(m==="POST"&&archiveFileMatch){
     const id=Number(archiveFileMatch[1]);
     const result=await env.DB.prepare("UPDATE project_files SET archived_at=CURRENT_TIMESTAMP WHERE id=? AND archived_at IS NULL").bind(id).run();
-    if(!result.meta?.changes)return reply({error:"File tidak ditemukan atau sudah diarsipkan."},404);
+    if(!result.meta?.changes)return reply({error:"File not found or already archived."},404);
     return reply({ok:true,id,message:"File moved to Archive."});
   }
   const archiveFolderMatch=u.pathname.match(/^\/api\/archive\/folders\/(\d+)$/);
@@ -660,7 +660,7 @@ async function api(req, env) {
     const id=Number(archiveFolderMatch[1]);
     const folder=await env.DB.prepare("SELECT id,folder_path FROM project_folders WHERE id=? AND archived_at IS NULL").bind(id).first();
     if(!folder)return reply({error:"Folder not found or already archived."},404);
-    if(Object.prototype.hasOwnProperty.call(STORAGE_TOPICS,folder.folder_path))return reply({error:"Storage utama tidak dapat diarsipkan."},400);
+    if(Object.prototype.hasOwnProperty.call(STORAGE_TOPICS,folder.folder_path))return reply({error:"Main storage roots cannot be archived."},400);
     await env.DB.prepare("UPDATE project_folders SET archived_at=CURRENT_TIMESTAMP WHERE folder_path=? OR substr(folder_path,1,length(?)+1)=?||'/'").bind(folder.folder_path,folder.folder_path,folder.folder_path).run();
     await env.DB.prepare("UPDATE project_files SET archived_at=CURRENT_TIMESTAMP WHERE folder_id IN (SELECT id FROM project_folders WHERE folder_path=? OR substr(folder_path,1,length(?)+1)=?||'/') AND archived_at IS NULL").bind(folder.folder_path,folder.folder_path,folder.folder_path).run();
     return reply({ok:true,id,path:folder.folder_path,message:"Folder, including all subfolders and files, archived successfully."});
@@ -802,7 +802,7 @@ async function api(req, env) {
       return reply({error:"File was not deleted. Telegram: "+reason,telegram_error_code:tg?.error_code||tgResponse.status},409);
     }
     await env.DB.prepare("DELETE FROM project_files WHERE id=?").bind(id).run();
-    return reply({ok:true,message:"File berhasil dihapus dari Telegram dan indeks D1.",id,filename:row.original_filename});
+    return reply({ok:true,message:"File deleted from Telegram and the D1 index.",id,filename:row.original_filename});
   }
   const previewMatch = u.pathname.match(new RegExp('^/api/files/(\\d+)/preview$'));
   if(m==="GET"&&previewMatch){
