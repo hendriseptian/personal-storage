@@ -648,14 +648,14 @@ async function api(req, env) {
     ]);
     return reply({folders:folders.results||[],files:files.results||[]});
   }
-  const archiveFileMatch=u.pathname.match(/^\\/api\\/archive\\/files\\/(\\d+)$/);
+  const archiveFileMatch=u.pathname.match(/^\/api\/archive\/files\/(\d+)$/);
   if(m==="POST"&&archiveFileMatch){
     const id=Number(archiveFileMatch[1]);
     const result=await env.DB.prepare("UPDATE project_files SET archived_at=CURRENT_TIMESTAMP WHERE id=? AND archived_at IS NULL").bind(id).run();
     if(!result.meta?.changes)return reply({error:"File tidak ditemukan atau sudah diarsipkan."},404);
     return reply({ok:true,id,message:"File berhasil dipindahkan ke Archive."});
   }
-  const archiveFolderMatch=u.pathname.match(/^\\/api\\/archive\\/folders\\/(\\d+)$/);
+  const archiveFolderMatch=u.pathname.match(/^\/api\/archive\/folders\/(\d+)$/);
   if(m==="POST"&&archiveFolderMatch){
     const id=Number(archiveFolderMatch[1]);
     const folder=await env.DB.prepare("SELECT id,folder_path FROM project_folders WHERE id=? AND archived_at IS NULL").bind(id).first();
@@ -665,14 +665,14 @@ async function api(req, env) {
     await env.DB.prepare("UPDATE project_files SET archived_at=CURRENT_TIMESTAMP WHERE folder_id IN (SELECT id FROM project_folders WHERE folder_path=? OR substr(folder_path,1,length(?)+1)=?||'/') AND archived_at IS NULL").bind(folder.folder_path,folder.folder_path,folder.folder_path).run();
     return reply({ok:true,id,path:folder.folder_path,message:"Folder beserta seluruh subfolder dan file berhasil diarsipkan."});
   }
-  const restoreFileMatch=u.pathname.match(/^\\/api\\/archive\\/files\\/(\\d+)\\/restore$/);
+  const restoreFileMatch=u.pathname.match(/^\/api\/archive\/files\/(\d+)\/restore$/);
   if(m==="POST"&&restoreFileMatch){
     const id=Number(restoreFileMatch[1]);
     const result=await env.DB.prepare("UPDATE project_files SET archived_at=NULL WHERE id=? AND archived_at IS NOT NULL").bind(id).run();
     if(!result.meta?.changes)return reply({error:"File arsip tidak ditemukan."},404);
     return reply({ok:true,id,message:"File berhasil di-restore."});
   }
-  const restoreFolderMatch=u.pathname.match(/^\\/api\\/archive\\/folders\\/(\\d+)\\/restore$/);
+  const restoreFolderMatch=u.pathname.match(/^\/api\/archive\/folders\/(\d+)\/restore$/);
   if(m==="POST"&&restoreFolderMatch){
     const id=Number(restoreFolderMatch[1]);
     const folder=await env.DB.prepare("SELECT id,folder_path FROM project_folders WHERE id=? AND archived_at IS NOT NULL").bind(id).first();
