@@ -57,7 +57,7 @@ td{padding:10px 12px;border-bottom:1px solid #26313d;font-size:12px}
 tbody tr:hover{background:#1a2736}
 .search-row{margin:0 0 10px}
 .search input{border-radius:6px;background:#0d141d}
-.btn{border-radius:6px;padding:7px 11px;font-size:12px}
+.btn{border-radius:6px;padding:7px 11px;font-size:12px}.selection-icon-btn{width:38px;height:34px;padding:5px 6px;display:inline-flex;align-items:center;justify-content:center;gap:4px;position:relative;flex:0 0 auto}.selection-icon-btn svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.selection-icon-btn .selection-count{font-size:10px;font-weight:700;line-height:1;min-width:10px}.selection-icon-btn[disabled]{opacity:.45;cursor:not-allowed}@media(max-width:680px){.selection-icon-btn{width:34px;height:34px;padding:4px}.selection-icon-btn svg{width:18px;height:18px}.selection-icon-btn .selection-count{font-size:9px}}
 .dropzone{padding:13px;border-radius:6px}
 .dropzone .cloud{display:none}
 .dropzone p{margin-bottom:8px}
@@ -412,7 +412,7 @@ main{min-width:0}
    <div class="search-row explorer-file-toolbar">
     <div class="search"><span>⌕</span><input id="searchInput" type="search" placeholder="Search filesname or folder..."></div>
     <button class="btn" id="clearSearch" type="button">Clear</button>
-    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn" id="selectAllFiles" type="button">Select all</button><button class="btn primary hidden" id="downloadSelected" type="button">Download selected (0)</button><button class="btn hidden" id="shareSelected" type="button">↗ Share selected</button><button class="btn hidden" id="moveSelected" type="button">Move selected (0)</button></div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn" id="selectAllFiles" type="button">Select all</button><button class="btn primary hidden selection-icon-btn" id="downloadSelected" type="button" aria-label="Download selected" title="Download selected"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 17v3h16v-3"/></svg><span class="selection-count">0</span></button><button class="btn hidden selection-icon-btn" id="shareSelected" type="button" aria-label="Share selected" title="Share selected"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M5 13v7h14v-7"/></svg><span class="selection-count">0</span></button><button class="btn hidden selection-icon-btn" id="moveSelected" type="button" aria-label="Move selected" title="Move selected"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M2 12h20M8 6l4-4 4 4M8 18l4 4 4-4M6 8l-4 4 4 4M18 8l4 4-4 4"/></svg><span class="selection-count">0</span></button></div>
     <div class="toolbar-spacer"></div>
     <button class="btn" id="explorerUploadFiles" type="button">＋ Upload files</button>
     <button class="btn" id="explorerUploadFolder" type="button">▣ Upload project</button>
@@ -714,7 +714,7 @@ $("previewModal").addEventListener("click",e=>{if(e.target===$("previewModal"))c
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("previewModal").classList.contains("hidden"))closePreview();});
 
 function selectedShareRows(){return [...selectedDownloadIds].map(id=>window.currentFileRows?.find(f=>String(f.id)===String(id))).filter(Boolean);}
-function updateShareSelection(){const btn=$("shareSelected");const rows=selectedShareRows();btn.classList.toggle("hidden",rows.length===0);btn.textContent="↗ Share selected ("+rows.length+")";}
+function updateShareSelection(){const btn=$("shareSelected");const rows=selectedShareRows();btn.classList.toggle("hidden",rows.length===0);btn.querySelector(".selection-count").textContent=rows.length;btn.title="Share "+rows.length+" selected file(s)";btn.setAttribute("aria-label",btn.title);}
 async function loadShareLinks(){
  const box=$("shareLinksList");
  try{
@@ -740,7 +740,7 @@ async function openShareModal(){const rows=selectedShareRows();if(!rows.length)r
 async function createShareLink(){const rows=selectedShareRows();if(!rows.length)return;const shareName=$("shareName").value.trim();if(!shareName){$("shareName").focus();toast("Enter a share name first.",true);return;}const btn=$("createShareLink");btn.disabled=true;try{const r=await api("/api/share-links",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({file_ids:rows.map(x=>Number(x.id)),duration:$("shareDuration").value,display_name:shareName})});$("shareResultUrl").value=r.share_url;$("shareExpiryLabel").textContent="Berlaku sampai "+formatJakartaDateTime(r.expires_at,{includeZone:true});$("shareResultWrap").classList.remove("hidden");try{await navigator.clipboard.writeText(r.share_url);toast("Share link created and copied.");}catch{toast("Share link created. Copy it from the field above.");}$("shareResultUrl").focus();$("shareResultUrl").select();await loadShareLinks();}catch(e){toast(e.message,true);}finally{btn.disabled=false;}}
 const selectedDownloadIds=new Set();
 const DOWNLOAD_LIMIT=20*1024*1024;
-function updateMoveSelection(){const btn=$("moveSelected"),n=selectedDownloadIds.size;btn.textContent="Move selected ("+n+")";btn.classList.toggle("hidden",n===0);btn.disabled=n>100;}
+function updateMoveSelection(){const btn=$("moveSelected"),n=selectedDownloadIds.size;btn.querySelector(".selection-count").textContent=n;btn.title="Move "+n+" selected file(s)";btn.setAttribute("aria-label",btn.title);btn.classList.toggle("hidden",n===0);btn.disabled=n>100;}
 async function moveSelectedFiles(){
  const btn=$("moveSelected");
  const ids=[...selectedDownloadIds].map(Number).filter(id=>Number.isSafeInteger(id)&&id>0);
@@ -784,7 +784,7 @@ async function moveSelectedFiles(){
 }
 function updateDownloadSelection(){
  const n=selectedDownloadIds.size,btn=$("downloadSelected");
- btn.textContent="Download selected ("+n+")";btn.classList.toggle("hidden",n===0);updateShareSelection();updateMoveSelection();
+ btn.querySelector(".selection-count").textContent=n;btn.title="Download "+n+" selected file(s)";btn.setAttribute("aria-label",btn.title);btn.classList.toggle("hidden",n===0);updateShareSelection();updateMoveSelection();
  const visible=[...document.querySelectorAll(".file-select")];
  $("selectVisibleFiles").checked=visible.length>0&&visible.every(x=>x.checked);
  $("selectVisibleFiles").indeterminate=visible.some(x=>x.checked)&&!$("selectVisibleFiles").checked;
