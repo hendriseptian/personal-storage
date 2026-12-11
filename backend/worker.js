@@ -29,7 +29,7 @@ function cors(origin, env) {
 const PERSISTENT_CACHE_TTL=30*24*60*60;
 function isPersistentCacheRoute(url){
   const p=url.pathname;
-  return p==="/api/folders"||p==="/api/stats"||p==="/api/files"||
+  return p==="/api/folders"||p==="/api/stats"||p==="/api/files"||p==="/api/archive"||
     p==="/api/reports"||p==="/api/share-links"||p==="/api/telegram-import/inbox";
 }
 function isCacheMutation(req,url){
