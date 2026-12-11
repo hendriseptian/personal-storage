@@ -5,7 +5,7 @@
  * Variables: ALLOWED_ORIGIN, TELEGRAM_CHAT_ID, TELEGRAM_TOPIC_ID
  * Secrets: VAULT_PASSWORD, SESSION_SECRET, TELEGRAM_BOT_TOKEN
  */
-const VERSION = "1.17.0";
+const VERSION = "1.18.0";
 const MAX_FILE = 20 * 1024 * 1024;
 const SESSION_TTL = 30 * 24 * 60 * 60;
 const STORAGE_TOPICS=Object.freeze({"PROJECT STORAGE":93,"PERSONAL STORAGE":2615,"IPAD STORAGE":2616,"IPHONE STORAGE":2617});
@@ -453,10 +453,10 @@ async function api(req, env) {
     }catch(e){return reply({error:e.message||"Could not save report"},400);}
   }
   if (m==="GET" && u.pathname==="/api/stats") {
-    // Read project_files once for all file statistics, not three separate scans.
+    // Archived records remain stored but are excluded from active workspace totals.
     const [f,d]=await Promise.all([
-      env.DB.prepare("SELECT COUNT(*) AS total_files, COALESCE(SUM(file_size),0) AS storage_bytes, COALESCE(SUM(CASE WHEN ai_status='classified' THEN 1 ELSE 0 END),0) AS ai_processed FROM project_files").first(),
-      env.DB.prepare("SELECT COUNT(*) AS total_folders FROM project_folders").first()
+      env.DB.prepare("SELECT COUNT(*) AS total_files, COALESCE(SUM(file_size),0) AS storage_bytes, COALESCE(SUM(CASE WHEN ai_status='classified' THEN 1 ELSE 0 END),0) AS ai_processed FROM project_files p LEFT JOIN project_folders pf ON pf.id=p.folder_id WHERE p.archived_at IS NULL AND pf.archived_at IS NULL").first(),
+      env.DB.prepare("SELECT COUNT(*) AS total_folders FROM project_folders WHERE archived_at IS NULL").first()
     ]);
     return reply({total_files:f.total_files,total_folders:d.total_folders,storage_bytes:f.storage_bytes,ai_processed:f.ai_processed});
   }
@@ -465,7 +465,7 @@ async function api(req, env) {
     // Do not INSERT/SELECT them on every page load.
     // Aggregate file counts once instead of running a correlated count per folder.
     const r=await env.DB.prepare(
-      "SELECT f.*, COALESCE(fc.file_count,0) AS file_count FROM project_folders f LEFT JOIN (SELECT folder_id, COUNT(*) AS file_count FROM project_files WHERE folder_id IS NOT NULL GROUP BY folder_id) fc ON fc.folder_id=f.id ORDER BY f.folder_path"
+      "SELECT f.*, COALESCE(fc.file_count,0) AS file_count FROM project_folders f LEFT JOIN (SELECT p.folder_id, COUNT(*) AS file_count FROM project_files p LEFT JOIN project_folders pf ON pf.id=p.folder_id WHERE p.folder_id IS NOT NULL AND p.archived_at IS NULL AND pf.archived_at IS NULL GROUP BY p.folder_id) fc ON fc.folder_id=f.id WHERE f.archived_at IS NULL ORDER BY f.folder_path"
     ).all();
     return reply({folders:r.results||[]});
   }
@@ -638,9 +638,50 @@ async function api(req, env) {
       failed_files:failed.length,failures:failed.slice(0,30)
     },complete?200:207);
   }
+  if(m==="GET"&&u.pathname==="/api/archive"){
+    const [folders,files]=await Promise.all([
+      env.DB.prepare("SELECT f.id,f.folder_name,f.folder_path,f.archived_at,(SELECT COUNT(*) FROM project_files p JOIN project_folders pf ON pf.id=p.folder_id WHERE (pf.folder_path=f.folder_path OR substr(pf.folder_path,1,length(f.folder_path)+1)=f.folder_path||'/')) AS file_count FROM project_folders f WHERE f.archived_at IS NOT NULL AND NOT EXISTS (SELECT 1 FROM project_folders parent WHERE parent.archived_at IS NOT NULL AND parent.folder_path<>f.folder_path AND substr(f.folder_path,1,length(parent.folder_path)+1)=parent.folder_path||'/') ORDER BY f.archived_at DESC,f.folder_path").all(),
+      env.DB.prepare("SELECT p.id,p.original_filename,p.file_size,p.uploaded_at,p.archived_at,f.folder_path FROM project_files p LEFT JOIN project_folders f ON f.id=p.folder_id WHERE p.archived_at IS NOT NULL AND (f.archived_at IS NULL OR f.id IS NULL) ORDER BY p.archived_at DESC,p.id DESC LIMIT 500").all()
+    ]);
+    return reply({folders:folders.results||[],files:files.results||[]});
+  }
+  const archiveFileMatch=u.pathname.match(/^\\/api\\/archive\\/files\\/(\\d+)$/);
+  if(m==="POST"&&archiveFileMatch){
+    const id=Number(archiveFileMatch[1]);
+    const result=await env.DB.prepare("UPDATE project_files SET archived_at=CURRENT_TIMESTAMP WHERE id=? AND archived_at IS NULL").bind(id).run();
+    if(!result.meta?.changes)return reply({error:"File tidak ditemukan atau sudah diarsipkan."},404);
+    return reply({ok:true,id,message:"File berhasil dipindahkan ke Archive."});
+  }
+  const archiveFolderMatch=u.pathname.match(/^\\/api\\/archive\\/folders\\/(\\d+)$/);
+  if(m==="POST"&&archiveFolderMatch){
+    const id=Number(archiveFolderMatch[1]);
+    const folder=await env.DB.prepare("SELECT id,folder_path FROM project_folders WHERE id=? AND archived_at IS NULL").bind(id).first();
+    if(!folder)return reply({error:"Folder tidak ditemukan atau sudah diarsipkan."},404);
+    if(Object.prototype.hasOwnProperty.call(STORAGE_TOPICS,folder.folder_path))return reply({error:"Storage utama tidak dapat diarsipkan."},400);
+    await env.DB.prepare("UPDATE project_folders SET archived_at=CURRENT_TIMESTAMP WHERE folder_path=? OR substr(folder_path,1,length(?)+1)=?||'/'").bind(folder.folder_path,folder.folder_path,folder.folder_path).run();
+    await env.DB.prepare("UPDATE project_files SET archived_at=CURRENT_TIMESTAMP WHERE folder_id IN (SELECT id FROM project_folders WHERE folder_path=? OR substr(folder_path,1,length(?)+1)=?||'/') AND archived_at IS NULL").bind(folder.folder_path,folder.folder_path,folder.folder_path).run();
+    return reply({ok:true,id,path:folder.folder_path,message:"Folder beserta seluruh subfolder dan file berhasil diarsipkan."});
+  }
+  const restoreFileMatch=u.pathname.match(/^\\/api\\/archive\\/files\\/(\\d+)\\/restore$/);
+  if(m==="POST"&&restoreFileMatch){
+    const id=Number(restoreFileMatch[1]);
+    const result=await env.DB.prepare("UPDATE project_files SET archived_at=NULL WHERE id=? AND archived_at IS NOT NULL").bind(id).run();
+    if(!result.meta?.changes)return reply({error:"File arsip tidak ditemukan."},404);
+    return reply({ok:true,id,message:"File berhasil di-restore."});
+  }
+  const restoreFolderMatch=u.pathname.match(/^\\/api\\/archive\\/folders\\/(\\d+)\\/restore$/);
+  if(m==="POST"&&restoreFolderMatch){
+    const id=Number(restoreFolderMatch[1]);
+    const folder=await env.DB.prepare("SELECT id,folder_path FROM project_folders WHERE id=? AND archived_at IS NOT NULL").bind(id).first();
+    if(!folder)return reply({error:"Folder arsip tidak ditemukan."},404);
+    await env.DB.prepare("UPDATE project_folders SET archived_at=NULL WHERE folder_path=? OR substr(folder_path,1,length(?)+1)=?||'/'").bind(folder.folder_path,folder.folder_path,folder.folder_path).run();
+    await env.DB.prepare("UPDATE project_files SET archived_at=NULL WHERE folder_id IN (SELECT id FROM project_folders WHERE folder_path=? OR substr(folder_path,1,length(?)+1)=?||'/')").bind(folder.folder_path,folder.folder_path,folder.folder_path).run();
+    return reply({ok:true,id,path:folder.folder_path,message:"Folder dan seluruh isi/subfolder berhasil dikembalikan."});
+  }
+
   if (m==="GET" && u.pathname==="/api/files") {
     const q=(u.searchParams.get("q")||"").slice(0,150), folder=(u.searchParams.get("folder")||"").slice(0,500);
-    let sql="SELECT p.id,p.original_filename,p.relative_path,p.mime_type,p.file_size,p.caption,p.status,p.ai_status,p.uploaded_at,p.telegram_bot_source,p.telegram_chat_id,p.telegram_message_id,f.folder_path FROM project_files p LEFT JOIN project_folders f ON f.id=p.folder_id WHERE 1=1";
+    let sql="SELECT p.id,p.original_filename,p.relative_path,p.mime_type,p.file_size,p.caption,p.status,p.ai_status,p.uploaded_at,p.telegram_bot_source,p.telegram_chat_id,p.telegram_message_id,f.folder_path FROM project_files p LEFT JOIN project_folders f ON f.id=p.folder_id WHERE p.archived_at IS NULL AND (f.archived_at IS NULL OR f.id IS NULL)";
     const args=[]; if(q){sql+=" AND (p.original_filename LIKE ? OR p.relative_path LIKE ? OR p.caption LIKE ?)";args.push("%"+q+"%","%"+q+"%","%"+q+"%");}
     if(folder){sql+=" AND f.folder_path=?";args.push(folder);}
     sql+=" ORDER BY p.uploaded_at DESC LIMIT 200";
