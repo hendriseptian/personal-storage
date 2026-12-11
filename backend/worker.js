@@ -34,7 +34,7 @@ function isPersistentCacheRoute(url){
 }
 function isCacheMutation(req,url){
   if(req.method==="GET"||req.method==="OPTIONS")return false;
-  return url.pathname.startsWith("/api/")&&url.pathname!=="/api/login";
+  return url.pathname.startsWith("/api/")&&url.pathname!=="/api/login"&&url.pathname!=="/api/upload";
 }
 
 function b64(bytes) {
@@ -695,7 +695,18 @@ async function api(req, env) {
       if(!doc?.file_id) throw new Error("Telegram did not return file_id");
       const saved=await env.DB.prepare(`INSERT INTO project_files(folder_id,original_filename,relative_path,telegram_file_id,telegram_file_unique_id,telegram_chat_id,telegram_message_id,message_thread_id,mime_type,file_size,caption,status,ai_status,uploaded_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,'stored','pending',CURRENT_TIMESTAMP)`)
         .bind(folderId,relativeName,relative,doc.file_id,doc.file_unique_id||null,String(msg.chat.id),msg.message_id,msg.message_thread_id||Number(env.TELEGRAM_TOPIC_ID),doc.mime_type||file.type||"application/octet-stream",doc.file_size||file.size,String(form.get("caption")||"").slice(0,500)).run();
-      return reply({ok:true,id:saved.meta?.last_row_id||null,filename:cleanName(originalName),telegram_message_id:msg.message_id});
+      // Explicitly invalidate all devices' metadata caches only after both Telegram
+      // sendDocument and the D1 index insert have succeeded.
+      if(env.CACHE){
+        try{
+          const revision=crypto.randomUUID();
+          await env.CACHE.put("ps:v2:revision",revision);
+          console.info("PERSONAL_STORAGE_UPLOAD_INDEXED_AND_CACHE_INVALIDATED",{file_id:saved.meta?.last_row_id||null,folder,revision});
+        }catch(cacheError){
+          console.warn("PERSONAL_STORAGE_UPLOAD_CACHE_INVALIDATION_FAILED",{file_id:saved.meta?.last_row_id||null,error:String(cacheError?.message||cacheError)});
+        }
+      }
+      return reply({ok:true,id:saved.meta?.last_row_id||null,filename:cleanName(originalName),telegram_message_id:msg.message_id,file_size:doc.file_size||file.size});
     } catch(e) {
       const diagnostic = {
         event: "upload_failed",
