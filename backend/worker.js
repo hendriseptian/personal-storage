@@ -71,8 +71,11 @@ async function ensureFolder(db, path) {
   if (!path) return null;
   // Fast path: most uploads target a folder that already exists. Avoid an
   // INSERT + SELECT for every path segment on every file.
-  const existing = await db.prepare("SELECT id FROM project_folders WHERE folder_path=?").bind(path).first();
-  if (existing) return existing.id;
+  const existing = await db.prepare("SELECT id,archived_at FROM project_folders WHERE folder_path=?").bind(path).first();
+  if (existing) {
+    if(existing.archived_at) throw new Error("Folder ini sedang berada di Archive. Restore folder terlebih dahulu sebelum menggunakannya kembali.");
+    return existing.id;
+  }
   const parts = path.split("/");
   const name = parts.pop();
   const parentPath = parts.join("/");
