@@ -1093,11 +1093,11 @@ function renderStorageAnalytics(){
  const cached=explorerDataCache.get("files|")||[...explorerDataCache.entries()].find(([cacheKey])=>cacheKey.startsWith("dashboard|"))?.[1]||null;
  const cacheKeyUsed=explorerDataCache.has("files|")?"files|":[...explorerDataCache.keys()].find(cacheKey=>cacheKey.startsWith("dashboard|"))||"";
  const cachedFolder=cacheKeyUsed.includes("|")?cacheKeyUsed.slice(cacheKeyUsed.indexOf("|")+1):"";
+ const roots=["PERSONAL STORAGE","IPHONE STORAGE","IPAD STORAGE","PROJECT STORAGE"];
  const hasGlobalSnapshot=explorerDataCache.has("files|");
  if(!hasGlobalSnapshot&&roots.includes(cachedFolder)){select.value=cachedFolder;[...select.options].forEach(option=>{option.disabled=option.value!=="all"&&option.value!==cachedFolder;});}else{[...select.options].forEach(option=>option.disabled=false);}
  const key=select?.value||"all";
  const allRows=Array.isArray(cached?.files)?cached.files:[];
- const roots=["PERSONAL STORAGE","IPHONE STORAGE","IPAD STORAGE","PROJECT STORAGE"];
  const rows=key==="all"?allRows:allRows.filter(file=>{const path=String(file.folder_path||"");return path===key||path.startsWith(key+"/");});
  const groups=[{name:"Documents",color:"#2563a9",extensions:["pdf","doc","docx","xls","xlsx","ppt","pptx","txt","rtf","csv","odt","ods"]},{name:"Images",color:"#388b4b",extensions:["jpg","jpeg","png","gif","webp","bmp","tif","tiff","heic","svg","raw","dng"]},{name:"Videos",color:"#b4532a",extensions:["mp4","mov","avi","mkv","webm","m4v","3gp","mpeg","mpg"]},{name:"Others",color:"#d5a331",extensions:[]}];
  const totals=groups.map(g=>({...g,count:0,size:0}));
