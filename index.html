@@ -1090,7 +1090,9 @@ $("searchInput").addEventListener("input",()=>{clearTimeout(searchTimer);searchT
 
 function renderStorageAnalytics(){
  const select=$("analyticsStorage"),key=select?.value||"all";
- const cached=explorerDataCache.get("dashboard|")||explorerDataCache.get("files|")||null;
+ const cached=explorerDataCache.get("files|")||[...explorerDataCache.entries()].find(([cacheKey])=>cacheKey.startsWith("dashboard|"))?.[1]||null;
+ const cacheKeyUsed=explorerDataCache.has("files|")?"files|":[...explorerDataCache.keys()].find(cacheKey=>cacheKey.startsWith("dashboard|"))||"";
+ const cachedFolder=cacheKeyUsed.includes("|")?cacheKeyUsed.slice(cacheKeyUsed.indexOf("|")+1):"";
  const allRows=Array.isArray(cached?.files)?cached.files:[];
  const roots=["PERSONAL STORAGE","IPHONE STORAGE","IPAD STORAGE","PROJECT STORAGE"];
  const rows=key==="all"?allRows:allRows.filter(file=>{const path=String(file.folder_path||"");return path===key||path.startsWith(key+"/");});
@@ -1103,7 +1105,7 @@ function renderStorageAnalytics(){
  $("analyticsDonut").style.background=sum?"conic-gradient("+stops.join(",")+")":"#273548";
  $("analyticsLegend").innerHTML=totals.map(g=>'<div class="analytics-legend-item"><span class="analytics-legend-dot" style="background:'+g.color+'"></span>'+g.name+'</div>').join("");
  $("analyticsCategoryDetails").innerHTML=totals.map(g=>'<div class="analytics-category"><div><strong>'+g.name+'</strong><small>'+fmtBytes(g.size)+'</small></div><b>'+g.count.toLocaleString("en-US")+' files</b></div>').join("");
- $("analyticsDataNote").textContent=cached?"Calculated locally from the file metadata already loaded in Explorer. No additional D1 query is made when opening Analytics. "+(allRows.length>=200?"The current API response is limited to 200 files, so these figures represent the loaded dataset only.":""):"No cached file list is available yet. Return to Dashboard and refresh the Explorer data first.";
+ $("analyticsDataNote").textContent=cached?"Calculated locally from the file metadata already loaded in Explorer. No additional D1 query is made when opening Analytics. "+(cachedFolder?"The available snapshot is scoped to "+cachedFolder+". Visit All Files and refresh to load the broader file list before comparing storage spaces. ":"")+(allRows.length>=200?"The current API response is limited to 200 files, so these figures represent the loaded dataset only.":""):"No cached file list is available yet. Return to Dashboard and refresh the Explorer data first.";
 }
 $("analyticsStorage").addEventListener("change",renderStorageAnalytics);
 
