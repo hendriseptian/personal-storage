@@ -837,7 +837,7 @@ async function loadArchive(){
 }
 async function loadFiles(){
  if(currentView==="archive"){await loadArchive();return;}
-  const requestedFolder=activeFolder,q=$("searchInput").value.trim(),params=new URLSearchParams();const scopedView=!!requestedFolder&&currentView!=="recent"&&currentView!=="dashboard";if(scopedView)params.set("folder",requestedFolder);
+  const requestedFolder=activeFolder,q=$("searchInput").value.trim(),params=new URLSearchParams();const scopedView=!!requestedFolder&&currentView!=="recent";if(scopedView)params.set("folder",requestedFolder);
   const explorerCacheKey=currentView+"|"+(scopedView?requestedFolder:"");let r=explorerDataCache.get(explorerCacheKey);if(!r){r=currentView==="folders"&&!requestedFolder?{files:[]}:await api("/api/files?"+params.toString());explorerDataCache.set(explorerCacheKey,r);}if(scopedView&&requestedFolder!==activeFolder)return;let rows=(r.files||[]).filter(f=>!q||String(f.original_filename||"").toLowerCase().includes(q.toLowerCase())||String(f.folder_path||"").toLowerCase().includes(q.toLowerCase()));rows=sortFileRows(rows);
  if(currentView==="dashboard"&&!requestedFolder){rows=[...rows].sort((a,b)=>String(b.uploaded_at||"").localeCompare(String(a.uploaded_at||"")));rows=rows.slice(0,8);}else if(currentView==="recent"){rows=[...rows].sort((a,b)=>String(b.uploaded_at||"").localeCompare(String(a.uploaded_at||"")));rows=rows.slice(0,50);}
  const folderDepth=activeFolder?activeFolder.split("/").length:0;
