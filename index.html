@@ -1089,10 +1089,13 @@ $("searchInput").addEventListener("input",()=>{clearTimeout(searchTimer);searchT
 
 
 function renderStorageAnalytics(){
- const select=$("analyticsStorage"),key=select?.value||"all";
+ const select=$("analyticsStorage");
  const cached=explorerDataCache.get("files|")||[...explorerDataCache.entries()].find(([cacheKey])=>cacheKey.startsWith("dashboard|"))?.[1]||null;
  const cacheKeyUsed=explorerDataCache.has("files|")?"files|":[...explorerDataCache.keys()].find(cacheKey=>cacheKey.startsWith("dashboard|"))||"";
  const cachedFolder=cacheKeyUsed.includes("|")?cacheKeyUsed.slice(cacheKeyUsed.indexOf("|")+1):"";
+ const hasGlobalSnapshot=explorerDataCache.has("files|");
+ if(!hasGlobalSnapshot&&roots.includes(cachedFolder)){select.value=cachedFolder;[...select.options].forEach(option=>{option.disabled=option.value!=="all"&&option.value!==cachedFolder;});}else{[...select.options].forEach(option=>option.disabled=false);}
+ const key=select?.value||"all";
  const allRows=Array.isArray(cached?.files)?cached.files:[];
  const roots=["PERSONAL STORAGE","IPHONE STORAGE","IPAD STORAGE","PROJECT STORAGE"];
  const rows=key==="all"?allRows:allRows.filter(file=>{const path=String(file.folder_path||"");return path===key||path.startsWith(key+"/");});
