@@ -627,20 +627,11 @@ button:disabled{cursor:not-allowed!important}
 #folderGrid .tree-node[data-depth="4"]{--tree-depth:4}
 #folderGrid .tree-node[data-depth="5"]{--tree-depth:5}
 
-/* File-type identity: distinct colored tiles for common file formats. */
-.file-type-icon{float:left;display:inline-flex!important;align-items:center!important;justify-content:center!important;width:34px!important;height:34px!important;margin:0 10px 2px 0!important;border-radius:9px!important;font-size:16px!important;font-weight:800!important;letter-spacing:-.5px!important;line-height:1!important;border:1px solid transparent!important;box-shadow:inset 0 1px #ffffff12}
-.file-type-pdf{color:#ff858b!important;background:#ef444426!important;border-color:#ef44444d!important;font-size:10px!important}
-.file-type-image{color:#d5a4ff!important;background:#a855f726!important;border-color:#a855f74d!important;font-size:20px!important}
-.file-type-sheet{color:#65d6a0!important;background:#10b98126!important;border-color:#10b9814d!important;font-size:20px!important}
-.file-type-doc{color:#80b8ff!important;background:#3b82f626!important;border-color:#3b82f64d!important}
-.file-type-slide{color:#ffb36f!important;background:#f9731626!important;border-color:#f973164d!important}
-.file-type-video{color:#a9a0ff!important;background:#8b5cf626!important;border-color:#8b5cf64d!important;font-size:19px!important}
-.file-type-audio{color:#f2a4d5!important;background:#ec489926!important;border-color:#ec48994d!important;font-size:20px!important}
-.file-type-archive{color:#f5c46b!important;background:#eab30826!important;border-color:#eab3084d!important;font-size:9px!important}
-.file-type-cad{color:#72d7df!important;background:#06b6d426!important;border-color:#06b6d44d!important;font-size:9px!important;letter-spacing:-.8px!important}
-.file-type-code{color:#aebed5!important;background:#64748b2b!important;border-color:#64748b55!important;font-size:12px!important}
-.file-type-generic{color:#c0cad9!important;background:#64748b26!important;border-color:#64748b4d!important;font-size:20px!important}
-@media(max-width:680px){.file-type-icon{width:30px!important;height:30px!important;margin-right:8px!important;border-radius:8px!important;font-size:14px!important}}
+/* Illustrated file icons: cohesive colorful SVG family inspired by the supplied references. */
+.file-type-icon{float:left;display:inline-flex!important;align-items:center!important;justify-content:center!important;width:40px!important;height:40px!important;flex:0 0 40px!important;margin:0 10px 2px 0!important;border:0!important;border-radius:9px!important;background:transparent!important;box-shadow:none!important;overflow:hidden!important}
+.file-type-icon svg{display:block!important;width:100%!important;height:100%!important;max-width:100%!important;max-height:100%!important}
+@media(max-width:680px){.file-type-icon{width:34px!important;height:34px!important;flex-basis:34px!important;margin-right:8px!important}}
+
 
 </style><link rel="icon" type="image/png" sizes="32x32" href="./favicon.png">
 <link rel="shortcut icon" href="./favicon.png">
@@ -1089,19 +1080,38 @@ let fileSortKey="name",fileSortDirection="asc";
 function fileTypeBadge(filename){
  const name=String(filename||"").toLowerCase(),dot=name.lastIndexOf("."),ext=dot>0?name.slice(dot+1):"";
  const groups=[
-  {ext:["pdf"],type:"pdf",glyph:"PDF",label:"PDF document"},
-  {ext:["jpg","jpeg","png","gif","webp","bmp","tif","tiff","heic","heif","svg","raw","cr2","nef"],type:"image",glyph:"▧",label:"Image"},
-  {ext:["xls","xlsx","xlsm","csv","ods"],type:"sheet",glyph:"▦",label:"Spreadsheet"},
-  {ext:["doc","docx","odt","rtf"],type:"doc",glyph:"D",label:"Document"},
-  {ext:["ppt","pptx","odp"],type:"slide",glyph:"▤",label:"Presentation"},
-  {ext:["mp4","mov","mkv","avi","webm","m4v","3gp"],type:"video",glyph:"▶",label:"Video"},
-  {ext:["mp3","wav","aac","flac","m4a","ogg"],type:"audio",glyph:"♫",label:"Audio"},
-  {ext:["zip","rar","7z","tar","gz","bz2"],type:"archive",glyph:"ZIP",label:"Archive"},
-  {ext:["dwg","dxf","dwt"],type:"cad",glyph:"CAD",label:"CAD drawing"},
-  {ext:["html","htm","css","js","ts","jsx","tsx","py","java","kt","json","xml","sql","yml","yaml","sh","lsp"],type:"code",glyph:"‹ ›",label:"Code / web file"}
+  {ext:["pdf"],type:"pdf",label:"PDF document"},
+  {ext:["jpg","jpeg","png","gif","webp","bmp","tif","tiff","heic","heif","svg","raw","cr2","nef"],type:"image",label:"Image"},
+  {ext:["xls","xlsx","xlsm","csv","ods"],type:"sheet",label:"Spreadsheet"},
+  {ext:["doc","docx","odt","rtf","txt"],type:"doc",label:"Document"},
+  {ext:["ppt","pptx","odp"],type:"slide",label:"Presentation"},
+  {ext:["mp4","mov","mkv","avi","webm","m4v","3gp"],type:"video",label:"Video"},
+  {ext:["mp3","wav","aac","flac","m4a","ogg"],type:"audio",label:"Audio"},
+  {ext:["zip","rar","7z","tar","gz","bz2"],type:"archive",label:"Archive"},
+  {ext:["dwg","dxf","dwt"],type:"cad",label:"CAD drawing"},
+  {ext:["html","htm","css","js","ts","jsx","tsx","py","java","kt","json","xml","sql","yml","yaml","sh","lsp"],type:"code",label:"Code / web file"},
+  {ext:["db","sqlite","sqlite3","sqlitedb"],type:"database",label:"Database"},
+  {ext:["ttf","otf","woff","woff2"],type:"font",label:"Font"},
+  {ext:["exe","msi","apk","app"],type:"app",label:"Application"}
  ];
- const g=groups.find(x=>x.ext.includes(ext))||{type:"generic",glyph:"•",label:"File"};
- return '<span class="file-type-icon file-type-'+g.type+'" title="'+g.label+(ext?' · .'+esc(ext):'')+'" aria-label="'+g.label+'">'+g.glyph+'</span>';
+ const g=groups.find(x=>x.ext.includes(ext))||{type:"generic",label:"File"};
+ const art={
+ image:'<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="8" y="4" width="34" height="34" rx="5" fill="#fff" stroke="#176b9b" stroke-width="2.2"/><rect x="4" y="9" width="35" height="35" rx="5" fill="#f7fdff" stroke="#176b9b" stroke-width="2.2"/><circle cx="25" cy="17" r="4" fill="#11b8ee" stroke="#176b9b" stroke-width="1.8"/><path d="M5 32 17 20l8 8 6-5 8 7v9H5Z" fill="#0bb6e8" stroke="#176b9b" stroke-width="1.8" stroke-linejoin="round"/></svg>',
+ video:'<svg viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="vidg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#22c5e9"/><stop offset=".55" stop-color="#4779f4"/><stop offset="1" stop-color="#b52be8"/></linearGradient></defs><rect x="4" y="5" width="40" height="38" rx="9" fill="none" stroke="url(#vidg)" stroke-width="4"/><path d="M5 16h38M14 7v8m10-8v8m10-8v8" stroke="url(#vidg)" stroke-width="3"/><path d="m20 20 12 8-12 8Z" fill="none" stroke="#7560ed" stroke-width="3.5" stroke-linejoin="round"/></svg>',
+ pdf:'<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="4" y="4" width="40" height="40" rx="8" fill="#e84c56"/><path d="M13 8h15l8 8v25H13a3 3 0 0 1-3-3V11a3 3 0 0 1 3-3Z" fill="#fff" opacity=".97"/><path d="M28 8v9h8M16 24h15M16 29h15M16 34h10" stroke="#e84c56" stroke-width="2.2" stroke-linecap="round"/><path d="M28 8v9h8" fill="#ffd8da"/></svg>',
+ doc:'<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="5" y="8" width="34" height="37" rx="4" fill="#176fc1"/><path d="M14 3h17l9 9v29H14a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4Z" fill="#238bd8" stroke="#fff" stroke-width="2"/><path d="M31 3v10h9M17 19h16M17 25h16M17 31h16M17 37h11" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>',
+ sheet:'<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="4" y="4" width="40" height="40" rx="8" fill="#159b69"/><path d="M13 9h22v30H13z" fill="#fff"/><path d="M13 17h22M13 25h22M13 33h22M20 17v22M28 17v22" stroke="#159b69" stroke-width="1.7"/><path d="m17 21 4 8m0-8-4 8" stroke="#159b69" stroke-width="2.3" stroke-linecap="round"/></svg>',
+ slide:'<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="4" y="5" width="40" height="38" rx="8" fill="#e97832"/><rect x="10" y="11" width="28" height="22" rx="2" fill="#fff"/><path d="M24 33v6m-7 0h14" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/><path d="m16 27 6-7 4 4 5-6" fill="none" stroke="#e97832" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+ audio:'<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="4" y="4" width="40" height="40" rx="10" fill="#d83d9b"/><path d="M10 27h4l4-10 5 17 5-22 4 15h6" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+ archive:'<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="5" y="7" width="38" height="10" rx="3" fill="#e9a52d"/><path d="M9 17h30v24H9z" fill="#f4c45e" stroke="#bf811c" stroke-width="1.5"/><path d="M19 17v7h10v-7" fill="#fff0c5" stroke="#bf811c" stroke-width="1.5"/><path d="M24 25v9m-3-3 3 3 3-3" stroke="#a76b14" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+ cad:'<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="4" y="4" width="40" height="40" rx="8" fill="#1677a5"/><path d="M12 35 24 10l12 25M17 26h14M10 39h28" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="24" cy="10" r="2" fill="#72e2ee"/></svg>',
+ code:'<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="4" y="4" width="40" height="40" rx="8" fill="#586b85"/><path d="m19 15-9 9 9 9m10-18 9 9-9 9m-3-23-4 28" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+ database:'<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="5" y="7" width="38" height="34" rx="6" fill="#0d9caa"/><ellipse cx="24" cy="13" rx="13" ry="5" fill="#b8f5ed"/><path d="M11 13v20c0 3 6 6 13 6s13-3 13-6V13M11 23c0 3 6 6 13 6s13-3 13-6" fill="none" stroke="#fff" stroke-width="2"/></svg>',
+ font:'<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="4" y="4" width="40" height="40" rx="8" fill="#8558c8"/><path d="M10 36 22 11h5l12 25M15 27h19" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+ app:'<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="5" y="5" width="38" height="38" rx="9" fill="#4c86d9"/><rect x="13" y="13" width="22" height="22" rx="4" fill="none" stroke="#fff" stroke-width="2.5"/><path d="M18 19h12M18 25h12M18 31h7" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>',
+ generic:'<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M12 5h17l9 9v29H12a4 4 0 0 1-4-4V9a4 4 0 0 1 4-4Z" fill="#7b8ba3"/><path d="M29 5v10h9M16 23h17M16 29h17M16 35h12" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>'
+ };
+ return '<span class="file-type-icon file-type-'+g.type+'" title="'+g.label+(ext?' · .'+esc(ext):'')+'" aria-label="'+g.label+'">'+art[g.type]+'</span>';
 }
 function sortFileRows(rows){const getExt=name=>{const n=String(name||"").toLowerCase();const i=n.lastIndexOf(".");return i>0?n.slice(i+1):"";};return [...rows].sort((a,b)=>{let cmp=0;if(fileSortKey==="date"){cmp=String(a.uploaded_at||"").localeCompare(String(b.uploaded_at||""));}else if(fileSortKey==="size"){cmp=Number(a.file_size||0)-Number(b.file_size||0);}else if(fileSortKey==="type"){cmp=getExt(a.original_filename).localeCompare(getExt(b.original_filename))||String(a.original_filename||"").localeCompare(String(b.original_filename||""),undefined,{numeric:true,sensitivity:"base"});}else{cmp=String(a.original_filename||"").localeCompare(String(b.original_filename||""),undefined,{numeric:true,sensitivity:"base"});}return fileSortDirection==="asc"?cmp:-cmp;});}
 async function loadArchive(){
