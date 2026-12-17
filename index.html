@@ -627,6 +627,35 @@ button:disabled{cursor:not-allowed!important}
 #folderGrid .tree-node[data-depth="4"]{--tree-depth:4}
 #folderGrid .tree-node[data-depth="5"]{--tree-depth:5}
 
+/* Vertically center file names and metadata alongside their illustrated icons. */
+#fileTable tr.file-entry td:nth-child(2){
+ display:flex!important;
+ align-items:center!important;
+ gap:9px!important;
+ min-height:54px!important;
+}
+#fileTable tr.file-entry td:nth-child(2) .file-type-icon{
+ float:none!important;
+ flex:0 0 40px!important;
+ margin:0!important;
+ align-self:center!important;
+}
+#fileTable tr.file-entry td:nth-child(2) .grid-file-name{
+ display:inline-block!important;
+ align-self:center!important;
+ margin:0!important;
+ line-height:1.35!important;
+}
+#fileTable tr.file-entry td:nth-child(2) .grid-file-meta{
+ display:inline-block!important;
+ align-self:center!important;
+ margin:0!important;
+ line-height:1.35!important;
+}
+@media(max-width:680px){
+ #fileTable tr.file-entry td:nth-child(2){gap:8px!important;min-height:48px!important}
+ #fileTable tr.file-entry td:nth-child(2) .file-type-icon{flex-basis:34px!important}
+}
 /* Illustrated file icons: cohesive colorful SVG family inspired by the supplied references. */
 .file-type-icon{float:left;display:inline-flex!important;align-items:center!important;justify-content:center!important;width:40px!important;height:40px!important;flex:0 0 40px!important;margin:0 10px 2px 0!important;border:0!important;border-radius:9px!important;background:transparent!important;box-shadow:none!important;overflow:hidden!important}
 .file-type-icon svg{display:block!important;width:100%!important;height:100%!important;max-width:100%!important;max-height:100%!important}
