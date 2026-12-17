@@ -615,6 +615,18 @@ button:disabled{cursor:not-allowed!important}
  .app.sidebar-collapsed .sidebar{display:none!important}
 }
 
+
+/* Correctly apply nested tree indentation; override the earlier !important padding shorthand. */
+#folderGrid .tree-node{
+ padding-left:calc(7px + (var(--tree-depth, 0) * 22px))!important;
+}
+#folderGrid .tree-node[data-depth="0"]{--tree-depth:0}
+#folderGrid .tree-node[data-depth="1"]{--tree-depth:1}
+#folderGrid .tree-node[data-depth="2"]{--tree-depth:2}
+#folderGrid .tree-node[data-depth="3"]{--tree-depth:3}
+#folderGrid .tree-node[data-depth="4"]{--tree-depth:4}
+#folderGrid .tree-node[data-depth="5"]{--tree-depth:5}
+
 </style><link rel="icon" type="image/png" sizes="32x32" href="./favicon.png">
 <link rel="shortcut icon" href="./favicon.png">
 </head>
@@ -856,7 +868,7 @@ function renderFolderTree(){
  while(stack.length){
   const {f,depth}=stack.pop(),path=f.folder_path,children=childrenByParent.get(path)||[],hasChildren=children.length>0;
   const isRoot=rootSet.has(path),isYear=/^(19|20)\d{2}$/.test(f.folder_name);
-  const row=document.createElement("div");row.className="tree-node "+(isYear?"year-node":"project-node")+(activeFolder===path?" active":"");row.dataset.depth=String(depth);row.style.paddingLeft=(7+depth*22)+"px";
+  const row=document.createElement("div");row.className="tree-node "+(isYear?"year-node":"project-node")+(activeFolder===path?" active":"");row.dataset.depth=String(depth);row.style.setProperty("--tree-depth",String(depth));
   const toggle=document.createElement("button");toggle.className="tree-toggle"+(hasChildren?"":" spacer");toggle.type="button";toggle.textContent=hasChildren?(expandedFolders.has(path)?"▾":"▸"):"·";toggle.title=hasChildren?"Expand/collapse":"No subfolders";
   toggle.addEventListener("click",e=>{e.stopPropagation();if(!hasChildren)return;if(expandedFolders.has(path))expandedFolders.delete(path);else expandedFolders.add(path);renderFolderTree();});
   const label=document.createElement("button");label.className="tree-label";label.type="button";label.innerHTML='<span>'+(isRoot?icons[path]:(isYear?"🗓️":depth===0?"📁":"📂"))+'</span><span>'+esc(f.folder_name)+'</span>';label.title=path;label.addEventListener("click",()=>openFolder(path));
