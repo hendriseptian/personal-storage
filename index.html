@@ -676,6 +676,13 @@ button:disabled{cursor:not-allowed!important}
 @media(max-width:900px){.explorer-toolbar .explorer-breadcrumb{margin-left:0!important}}
 @media(max-width:650px){.explorer-toolbar{gap:6px!important;padding:7px 0 10px!important}.explorer-toolbar .explorer-breadcrumb{min-height:35px!important;padding:6px 8px!important;font-size:11px!important}.explorer-toolbar .explorer-breadcrumb button{font-size:10px!important}.explorer-toolbar .nav-icon-btn{width:34px!important;height:34px!important;min-width:34px!important;min-height:34px!important;border-radius:9px!important}.explorer-toolbar .nav-icon-btn svg{width:16px!important;height:16px!important}}
 
+/* Sidebar illustrated menu icons supplied by the user (7-frame WebP sprite). */
+.nav .ico{display:inline-block!important;flex:0 0 30px!important;width:30px!important;height:30px!important;border-radius:8px!important;background-image:url("./assets/sidebar-icons.webp")!important;background-repeat:no-repeat!important;background-size:700% 100%!important;background-position:0 0!important;box-shadow:0 2px 7px #0003!important;vertical-align:middle!important}
+.nav .icon-dashboard{background-position:0 0!important}.nav .icon-all-files{background-position:16.6667% 0!important}.nav .icon-folders{background-position:33.3333% 0!important}.nav .icon-recent{background-position:50% 0!important}.nav .icon-archive{background-position:66.6667% 0!important}.nav .icon-reports{background-position:83.3333% 0!important}.nav .icon-telegram{background-position:100% 0!important}
+.nav button{gap:12px!important;min-height:44px!important}
+.nav button.active{background:linear-gradient(100deg,#17345a 0%,#172b4b 100%)!important;box-shadow:inset 3px 0 #59b9ff,0 0 0 1px #2c5d91!important}
+.app.sidebar-collapsed .nav .ico{width:30px!important;height:30px!important;flex-basis:30px!important}
+@media(max-width:700px){.app.mobile-nav-open .sidebar .nav button .ico{width:30px!important;height:30px!important;flex-basis:30px!important}}
 </style><link rel="icon" type="image/png" sizes="32x32" href="./favicon.png">
 <link rel="shortcut icon" href="./favicon.png">
 </head>
@@ -684,7 +691,7 @@ button:disabled{cursor:not-allowed!important}
 <aside class="sidebar">
  <div class="brand"><button class="brand-mark" id="brandExpand" type="button" title="Expand navigation" aria-label="Expand navigation"><img src="./favicon.png" alt="PERSONAL STORAGE"></button><div class="brand-copy"><strong>PERSONAL STORAGE</strong><small>Private files storage</small></div><button class="sidebar-toggle" id="sidebarToggle" type="button" title="Minimize sidebar" aria-label="Minimize sidebar">←</button></div>
  <div><div class="nav-label">Workspace</div><nav class="nav">
-  <button class="active" data-view="dashboard"><span class="ico">▦</span>Dashboard</button><button data-view="files"><span class="ico">▤</span>All Files</button><button data-view="folders"><span class="ico">▰</span>Folders</button><button data-view="recent"><span class="ico">◷</span>Recent Files</button><button data-view="archive"><span class="ico">▣</span>Archive</button><button data-view="reports"><span class="ico">⚑</span>Upload Reports</button><button data-view="telegramImport"><span class="ico">⇩</span>Telegram Import</button>
+  <button class="active" data-view="dashboard"><span class="ico icon-dashboard" aria-hidden="true"></span><span>Dashboard</span></button><button data-view="files"><span class="ico icon-all-files" aria-hidden="true"></span><span>All Files</span></button><button data-view="folders"><span class="ico icon-folders" aria-hidden="true"></span><span>Folders</span></button><button data-view="recent"><span class="ico icon-recent" aria-hidden="true"></span><span>Recent Files</span></button><button data-view="archive"><span class="ico icon-archive" aria-hidden="true"></span><span>Archive</span></button><button data-view="reports"><span class="ico icon-reports" aria-hidden="true"></span><span>Upload Reports</span></button><button data-view="telegramImport"><span class="ico icon-telegram" aria-hidden="true"></span><span>Telegram Import</span></button>
  </nav></div>
  <div class="side-bottom"><strong>Telegram Storage</strong><p>Original files are stored in your private Telegram topic.</p><div class="side-storage"><div class="side-storage-head"><span>Storage used</span><span>▤</span></div><strong class="side-storage-value" id="sidebarStorageUsed">—</strong><span class="side-storage-note">Total indexed files size</span></div></div>
 </aside>
