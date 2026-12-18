@@ -918,6 +918,94 @@ button:disabled{cursor:not-allowed!important}
  #loginModal *{transition:none!important}
 }
 
+/* Mobile header fit: prevent brand and action controls from overlapping. */
+@media(max-width:680px){
+ .topbar{
+  display:flex!important;align-items:center!important;justify-content:space-between!important;
+  flex-wrap:nowrap!important;gap:7px!important;padding:0 10px!important;
+  min-width:0!important;overflow:hidden!important;
+ }
+ .topbar>div:first-child{
+  display:flex!important;align-items:center!important;gap:7px!important;
+  flex:1 1 auto!important;min-width:0!important;width:0!important;
+ }
+ .topbar .mobile-menu{flex:0 0 30px!important;width:30px!important;min-width:30px!important}
+ .topbar .topbar-brand{
+  flex:1 1 auto!important;width:auto!important;min-width:0!important;
+  overflow:hidden!important;white-space:nowrap!important;
+ }
+ .topbar .topbar-brand>strong{
+  display:block!important;white-space:nowrap!important;overflow:hidden!important;
+  text-overflow:ellipsis!important;font-size:10px!important;
+ }
+ .topbar .topbar-brand>span{display:none!important}
+ .topbar .top-actions{
+  display:flex!important;align-items:center!important;justify-content:flex-end!important;
+  flex:0 0 auto!important;min-width:0!important;gap:6px!important;
+ }
+ .topbar .top-actions .d1-usage{flex:0 0 40px!important}
+ .topbar .top-actions .status{display:none!important}
+ .topbar .top-actions #logoutBtn{flex:0 0 auto!important;white-space:nowrap!important}
+ .topbar .top-actions .avatar{flex:0 0 36px!important}
+}
+@media(max-width:380px){
+ .topbar{padding:0 7px!important;gap:5px!important}
+ .topbar>div:first-child{gap:5px!important}
+ .topbar .top-actions{gap:4px!important}
+ .topbar .top-actions .d1-usage{width:34px!important;min-width:34px!important;flex-basis:34px!important;height:34px!important;min-height:34px!important}
+ .topbar .top-actions .d1-usage-icon{width:32px!important;height:32px!important;flex-basis:32px!important}
+ .topbar .top-actions #logoutBtn{padding:0 9px!important;font-size:10px!important}
+ .topbar .top-actions .avatar{width:32px!important;height:32px!important;min-width:32px!important;flex-basis:32px!important}
+}
+
+/* Mobile backend status: compact connection indicator instead of text pill. */
+@media(max-width:680px){
+ .topbar .top-actions .status{
+  display:block!important;position:relative!important;
+  flex:0 0 13px!important;width:13px!important;min-width:13px!important;
+  height:13px!important;min-height:13px!important;
+  box-sizing:border-box!important;padding:0!important;margin:0 2px!important;
+  border-radius:50%!important;border:1px solid #3bb98a!important;
+  background:rgba(39,185,132,.12)!important;
+  font-size:0!important;line-height:0!important;overflow:hidden!important;
+  color:transparent!important;white-space:nowrap!important;
+ }
+ .topbar .top-actions .status:after{
+  content:"";position:absolute;left:50%;top:50%;
+  width:5px;height:5px;border-radius:50%;
+  transform:translate(-50%,-50%);background:#39d99a;
+  box-shadow:0 0 6px rgba(57,217,154,.85);
+ }
+ .topbar .top-actions .status:not(.ok){
+  border-color:#c69b42!important;background:rgba(198,155,66,.12)!important;
+ }
+ .topbar .top-actions .status:not(.ok):after{
+  background:#f2bd4d;box-shadow:0 0 6px rgba(242,189,77,.8);
+ }
+}
+
+/* Mobile header final correction: remove clipped brand and show backend state as a dot. */
+@media(max-width:680px){
+ .topbar{gap:6px!important;padding:0 9px!important;overflow:hidden!important}
+ .topbar>div:first-child{flex:0 0 30px!important;width:30px!important;min-width:30px!important}
+ .topbar .topbar-brand{display:none!important}
+ .topbar .top-actions{flex:1 1 auto!important;justify-content:flex-end!important;gap:7px!important}
+ .topbar .top-actions .status{
+  display:block!important;position:relative!important;flex:0 0 13px!important;
+  width:13px!important;min-width:13px!important;height:13px!important;min-height:13px!important;
+  padding:0!important;margin:0 2px!important;border:1px solid #3bb98a!important;
+  border-radius:50%!important;background:rgba(39,185,132,.12)!important;
+  color:transparent!important;font-size:0!important;line-height:0!important;overflow:hidden!important;
+ }
+ .topbar .top-actions .status:after{
+  content:"";position:absolute;left:50%;top:50%;width:5px;height:5px;
+  border-radius:50%;transform:translate(-50%,-50%);background:#39d99a;
+  box-shadow:0 0 6px rgba(57,217,154,.85);
+ }
+ .topbar .top-actions .status:not(.ok){border-color:#c69b42!important;background:rgba(198,155,66,.12)!important}
+ .topbar .top-actions .status:not(.ok):after{background:#f2bd4d;box-shadow:0 0 6px rgba(242,189,77,.8)}
+}
+
 </style>
 <link rel="icon" type="image/png" sizes="32x32" href="./favicon.png">
 <link rel="shortcut icon" type="image/png" href="./favicon.png">
@@ -1803,69 +1891,3 @@ if(token){hideLogin();initialize().catch(e=>{toast("Could not restore session: "
 })();
 </script>
 </body></html>
-
-/* Mobile header fit: prevent brand and action controls from overlapping. */
-@media(max-width:680px){
- .topbar{
-  display:flex!important;align-items:center!important;justify-content:space-between!important;
-  flex-wrap:nowrap!important;gap:7px!important;padding:0 10px!important;
-  min-width:0!important;overflow:hidden!important;
- }
- .topbar>div:first-child{
-  display:flex!important;align-items:center!important;gap:7px!important;
-  flex:1 1 auto!important;min-width:0!important;width:0!important;
- }
- .topbar .mobile-menu{flex:0 0 30px!important;width:30px!important;min-width:30px!important}
- .topbar .topbar-brand{
-  flex:1 1 auto!important;width:auto!important;min-width:0!important;
-  overflow:hidden!important;white-space:nowrap!important;
- }
- .topbar .topbar-brand>strong{
-  display:block!important;white-space:nowrap!important;overflow:hidden!important;
-  text-overflow:ellipsis!important;font-size:10px!important;
- }
- .topbar .topbar-brand>span{display:none!important}
- .topbar .top-actions{
-  display:flex!important;align-items:center!important;justify-content:flex-end!important;
-  flex:0 0 auto!important;min-width:0!important;gap:6px!important;
- }
- .topbar .top-actions .d1-usage{flex:0 0 40px!important}
- .topbar .top-actions .status{display:none!important}
- .topbar .top-actions #logoutBtn{flex:0 0 auto!important;white-space:nowrap!important}
- .topbar .top-actions .avatar{flex:0 0 36px!important}
-}
-@media(max-width:380px){
- .topbar{padding:0 7px!important;gap:5px!important}
- .topbar>div:first-child{gap:5px!important}
- .topbar .top-actions{gap:4px!important}
- .topbar .top-actions .d1-usage{width:34px!important;min-width:34px!important;flex-basis:34px!important;height:34px!important;min-height:34px!important}
- .topbar .top-actions .d1-usage-icon{width:32px!important;height:32px!important;flex-basis:32px!important}
- .topbar .top-actions #logoutBtn{padding:0 9px!important;font-size:10px!important}
- .topbar .top-actions .avatar{width:32px!important;height:32px!important;min-width:32px!important;flex-basis:32px!important}
-}
-
-/* Mobile backend status: compact connection indicator instead of text pill. */
-@media(max-width:680px){
- .topbar .top-actions .status{
-  display:block!important;position:relative!important;
-  flex:0 0 13px!important;width:13px!important;min-width:13px!important;
-  height:13px!important;min-height:13px!important;
-  box-sizing:border-box!important;padding:0!important;margin:0 2px!important;
-  border-radius:50%!important;border:1px solid #3bb98a!important;
-  background:rgba(39,185,132,.12)!important;
-  font-size:0!important;line-height:0!important;overflow:hidden!important;
-  color:transparent!important;white-space:nowrap!important;
- }
- .topbar .top-actions .status:after{
-  content:"";position:absolute;left:50%;top:50%;
-  width:5px;height:5px;border-radius:50%;
-  transform:translate(-50%,-50%);background:#39d99a;
-  box-shadow:0 0 6px rgba(57,217,154,.85);
- }
- .topbar .top-actions .status:not(.ok){
-  border-color:#c69b42!important;background:rgba(198,155,66,.12)!important;
- }
- .topbar .top-actions .status:not(.ok):after{
-  background:#f2bd4d;box-shadow:0 0 6px rgba(242,189,77,.8);
- }
-}
