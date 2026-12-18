@@ -865,8 +865,8 @@ button:disabled{cursor:not-allowed!important}
 }
 /* Wrong-password particle shatter — confined to the login password field. */
 #loginModal .login-password-field{overflow:visible}
-#loginModal .login-shatter-layer{position:absolute;left:14px;right:14px;top:43px;height:22px;z-index:3;pointer-events:none;overflow:visible}
-#loginModal .login-shatter-particle{position:absolute;left:var(--x);top:50%;width:var(--size);height:var(--size);border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff 0 18%,#a8eaff 42%,#42a8ff 100%);box-shadow:0 0 7px rgba(105,203,255,.95),0 0 15px rgba(58,150,255,.55);opacity:0;animation:loginShatter .68s cubic-bezier(.12,.68,.22,1) forwards;animation-delay:var(--delay)}
+#loginModal .login-shatter-layer{position:absolute;inset:0;z-index:3;pointer-events:none;overflow:visible}
+#loginModal .login-shatter-particle{position:absolute;left:var(--x);top:var(--y);width:var(--size);height:var(--size);border-radius:50%;background:#252a32;box-shadow:0 0 1px rgba(0,0,0,.3);opacity:0;animation:loginShatter .78s cubic-bezier(.12,.68,.22,1) forwards;animation-delay:var(--delay)}
 #loginModal.is-shattering .login-password-field input{color:transparent!important;-webkit-text-fill-color:transparent!important;caret-color:transparent!important}
 #loginModal.is-shattering .login-password-field input{border-color:#ff526c;box-shadow:0 0 0 1px rgba(255,65,91,.18),0 0 22px rgba(255,48,77,.2)}
 #loginModal.is-shattering .login-password-field{animation:loginFieldImpact .34s ease}
@@ -1129,23 +1129,31 @@ function resetLoginAnimation(){loginModal.classList.remove("is-loading","is-erro
 function clearShatterParticles(){const layer=loginModal.querySelector(".login-shatter-layer");if(layer)layer.replaceChildren();loginModal.classList.remove("is-shattering");}
 function playPasswordShatter(){
  const input=$("passwordInput"),layer=loginModal.querySelector(".login-shatter-layer");
- const count=Math.max(1,input.value.length),width=Math.max(1,input.clientWidth-28);
+ const count=input.value.length;
+ if(!count){input.focus();return;}
+ const field=loginModal.querySelector(".login-password-field");
+ const fieldRect=field.getBoundingClientRect(),inputRect=input.getBoundingClientRect(),style=getComputedStyle(input);
+ const fontSize=parseFloat(style.fontSize)||14,letterSpacing=parseFloat(style.letterSpacing)||0;
+ const step=fontSize*.55+letterSpacing;
+ const startX=inputRect.left-fieldRect.left+(parseFloat(style.paddingLeft)||14);
+ const centerY=inputRect.top-fieldRect.top+inputRect.height/2;
  layer.replaceChildren();
  for(let i=0;i<count;i++){
-  const x=count===1?width/2:(i/(count-1))*Math.min(width,Math.max(0,(count-1)*9));
-  for(let j=0;j<2;j++){
-   const p=document.createElement("span");p.className="login-shatter-particle";
-   const angle=(-Math.PI/2)+(Math.PI*2*((i*2+j)/(count*2)));
-   const distance=24+((i*7+j*13)%48);
-   const dx=Math.cos(angle)*distance+(j?8:-8),dy=Math.sin(angle)*distance;
-   p.style.setProperty("--x",Math.min(width,Math.max(0,x+(width-Math.min(width,(count-1)*9))/2))+"px");
-   p.style.setProperty("--dx",dx.toFixed(1)+"px");p.style.setProperty("--dy",dy.toFixed(1)+"px");
-   p.style.setProperty("--size",(j?3:5)+"px");p.style.setProperty("--delay",(j*.018)+"s");layer.appendChild(p);
-  }
+  const p=document.createElement("span");p.className="login-shatter-particle";
+  const angle=(-Math.PI/2)+(Math.PI*2*((i+.5)/count));
+  const distance=34+((i*17)%42);
+  p.style.setProperty("--x",(startX+i*step)+"px");
+  p.style.setProperty("--y",centerY+"px");
+  p.style.setProperty("--dx",(Math.cos(angle)*distance+(i%2?12:-12)).toFixed(1)+"px");
+  p.style.setProperty("--dy",(Math.sin(angle)*distance).toFixed(1)+"px");
+  p.style.setProperty("--size",Math.max(5,fontSize*.48)+"px");
+  p.style.setProperty("--delay",(i*8)+"ms");
+  layer.appendChild(p);
  }
- input.value="";loginModal.querySelector(".login-strength span").style.width="0%";
+ input.value="";
+ loginModal.querySelector(".login-strength span").style.width="0%";
  loginModal.classList.add("is-shattering");
- window.setTimeout(()=>{clearShatterParticles();input.focus();},760);
+ window.setTimeout(()=>{clearShatterParticles();input.focus();},900);
 }
 $("passwordInput").addEventListener("input",()=>{clearShatterParticles();const value=$("passwordInput").value;const strength=Math.min(100,Math.round((value.length/12)*100));loginModal.querySelector(".login-strength span").style.width=strength+"%";loginModal.classList.remove("is-error");$("loginError").textContent="";});
 $("loginForm").addEventListener("submit",async e=>{
