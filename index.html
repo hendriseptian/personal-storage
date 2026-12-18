@@ -1803,3 +1803,43 @@ if(token){hideLogin();initialize().catch(e=>{toast("Could not restore session: "
 })();
 </script>
 </body></html>
+
+/* Mobile header fit: prevent brand and action controls from overlapping. */
+@media(max-width:680px){
+ .topbar{
+  display:flex!important;align-items:center!important;justify-content:space-between!important;
+  flex-wrap:nowrap!important;gap:7px!important;padding:0 10px!important;
+  min-width:0!important;overflow:hidden!important;
+ }
+ .topbar>div:first-child{
+  display:flex!important;align-items:center!important;gap:7px!important;
+  flex:1 1 auto!important;min-width:0!important;width:0!important;
+ }
+ .topbar .mobile-menu{flex:0 0 30px!important;width:30px!important;min-width:30px!important}
+ .topbar .topbar-brand{
+  flex:1 1 auto!important;width:auto!important;min-width:0!important;
+  overflow:hidden!important;white-space:nowrap!important;
+ }
+ .topbar .topbar-brand>strong{
+  display:block!important;white-space:nowrap!important;overflow:hidden!important;
+  text-overflow:ellipsis!important;font-size:10px!important;
+ }
+ .topbar .topbar-brand>span{display:none!important}
+ .topbar .top-actions{
+  display:flex!important;align-items:center!important;justify-content:flex-end!important;
+  flex:0 0 auto!important;min-width:0!important;gap:6px!important;
+ }
+ .topbar .top-actions .d1-usage{flex:0 0 40px!important}
+ .topbar .top-actions .status{display:none!important}
+ .topbar .top-actions #logoutBtn{flex:0 0 auto!important;white-space:nowrap!important}
+ .topbar .top-actions .avatar{flex:0 0 36px!important}
+}
+@media(max-width:380px){
+ .topbar{padding:0 7px!important;gap:5px!important}
+ .topbar>div:first-child{gap:5px!important}
+ .topbar .top-actions{gap:4px!important}
+ .topbar .top-actions .d1-usage{width:34px!important;min-width:34px!important;flex-basis:34px!important;height:34px!important;min-height:34px!important}
+ .topbar .top-actions .d1-usage-icon{width:32px!important;height:32px!important;flex-basis:32px!important}
+ .topbar .top-actions #logoutBtn{padding:0 9px!important;font-size:10px!important}
+ .topbar .top-actions .avatar{width:32px!important;height:32px!important;min-width:32px!important;flex-basis:32px!important}
+}
