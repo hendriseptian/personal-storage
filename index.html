@@ -810,6 +810,98 @@ button:disabled{cursor:not-allowed!important}
  .topbar .topbar-brand>span{font-size:10px!important}
 }
 
+
+/* LOGIN ONLY — animated secure vault entry. Dashboard and other modals are untouched. */
+#loginModal{
+ isolation:isolate;overflow:hidden;
+ background:
+  radial-gradient(ellipse at 50% 42%,rgba(24,91,166,.25),transparent 48%),
+  radial-gradient(ellipse at 15% 85%,rgba(25,121,161,.12),transparent 42%),
+  rgba(3,8,17,.94);
+}
+#loginModal:before,#loginModal:after{
+ content:"";position:absolute;inset:-30%;pointer-events:none;z-index:-1;
+ background:radial-gradient(circle,rgba(89,174,255,.5) 0 1px,transparent 1.8px);
+ background-size:73px 73px;opacity:.18;animation:loginDrift 22s linear infinite;
+}
+#loginModal:after{background-size:113px 113px;background-position:31px 47px;opacity:.12;animation-duration:31s;animation-direction:reverse}
+#loginModal .login-particles{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#loginModal .login-particles:before,#loginModal .login-particles:after{
+ content:"";position:absolute;width:42vw;height:42vw;max-width:520px;max-height:520px;
+ left:50%;top:50%;border:1px solid rgba(87,166,255,.10);border-radius:50%;
+ transform:translate(-50%,-50%);animation:loginOrbit 18s linear infinite;
+}
+#loginModal .login-particles:after{width:58vw;height:58vw;max-width:720px;max-height:720px;border-style:dashed;opacity:.55;animation-duration:34s;animation-direction:reverse}
+#loginModal .login-modal{
+ position:relative;z-index:1;width:min(420px,100%);padding:30px;
+ overflow:hidden;border:1px solid rgba(115,169,231,.28);border-radius:20px;
+ background:linear-gradient(145deg,rgba(20,37,61,.94),rgba(10,20,35,.96));
+ box-shadow:0 28px 100px rgba(0,0,0,.55),0 0 55px rgba(42,126,218,.12),inset 0 1px rgba(255,255,255,.06);
+ backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+ animation:loginCardIn .75s cubic-bezier(.2,.8,.2,1) both;
+}
+#loginModal .brand{padding:0 0 20px!important;gap:12px}
+#loginModal .brand-mark{width:44px;height:44px;border-radius:13px;box-shadow:0 5px 22px rgba(50,130,239,.28)}
+#loginModal .brand strong{font-size:13px;letter-spacing:1px}
+#loginModal .brand small{font-size:11px}
+#loginModal h2{font-size:24px;letter-spacing:-.5px;margin:2px 0 7px}
+#loginModal p{font-size:12px;line-height:1.65;margin-bottom:22px}
+#loginModal .login-password-field{position:relative;margin:16px 0 12px}
+#loginModal .login-password-field input{
+ border-radius:10px;background:rgba(5,14,27,.72);border:1px solid rgba(100,132,174,.35);
+ padding:13px 14px;color:#edf5ff;transition:border-color .25s,box-shadow .25s,background .25s;
+}
+#loginModal .login-password-field input:focus{
+ border-color:#62b4ff;background:rgba(8,22,40,.95);
+ box-shadow:0 0 0 3px rgba(65,153,239,.13),0 8px 24px rgba(25,107,190,.10);
+}
+#loginModal .login-strength{height:2px;background:rgba(105,145,190,.13);border-radius:5px;overflow:hidden;margin:-5px 1px 12px}
+#loginModal .login-strength span{display:block;width:0;height:100%;background:linear-gradient(90deg,#397ee8,#39d5b0);transition:width .28s ease}
+#loginModal .error{min-height:18px;margin:2px 0 8px}
+#loginModal .login-submit{
+ position:relative;min-height:46px;border-radius:11px;overflow:hidden;
+ background:linear-gradient(105deg,#2879e7,#3999f4 55%,#2879e7);background-size:200% 100%;
+ border:1px solid rgba(135,192,255,.35);box-shadow:0 8px 24px rgba(37,117,219,.23);
+ transition:transform .2s,box-shadow .2s,filter .2s;
+}
+#loginModal .login-submit:not(:disabled):hover{transform:translateY(-2px);box-shadow:0 12px 30px rgba(37,117,219,.34);filter:brightness(1.08)}
+#loginModal .login-submit:active{transform:translateY(0)}
+#loginModal .login-spinner{display:none;width:18px;height:18px;border:2px solid rgba(255,255,255,.28);border-top-color:#fff;border-radius:50%;animation:loginSpin .7s linear infinite}
+#loginModal.is-loading .login-submit{pointer-events:none;background-position:100% 0}
+#loginModal.is-loading .login-button-label{display:none}
+#loginModal.is-loading .login-spinner{display:inline-block}
+#loginModal.is-error .login-modal{animation:loginShake .38s ease}
+#loginModal .login-success{display:none;align-items:center;justify-content:center;flex-direction:column;gap:8px;margin-top:12px;color:#71e7bd;font-size:13px}
+#loginModal .login-success svg{width:62px;height:62px;overflow:visible}
+#loginModal .success-ring,#loginModal .success-check{fill:none;stroke:#4cdaa8;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round}
+#loginModal .success-ring{stroke-dasharray:190;stroke-dashoffset:190}
+#loginModal .success-check{stroke-dasharray:48;stroke-dashoffset:48}
+#loginModal.is-success .login-submit,#loginModal.is-success .login-password-field,#loginModal.is-success .login-strength,#loginModal.is-success .login-error,#loginModal.is-success .login-success{display:none}
+#loginModal.is-success .login-success{display:flex}
+#loginModal.is-success .success-ring{animation:loginDraw .65s ease forwards}
+#loginModal.is-success .success-check{animation:loginCheck .35s .55s ease forwards}
+#loginModal.is-success .login-modal{animation:loginSuccessGlow .8s ease both}
+#loginModal.is-leaving .login-modal{animation:loginCardOut .38s ease forwards}
+@keyframes loginCardIn{from{opacity:0;transform:translateY(22px) scale(.97);filter:blur(7px)}to{opacity:1;transform:translateY(0) scale(1);filter:blur(0)}}
+@keyframes loginCardOut{to{opacity:0;transform:translateY(-12px) scale(.98);filter:blur(5px)}}
+@keyframes loginSpin{to{transform:rotate(360deg)}}
+@keyframes loginDraw{to{stroke-dashoffset:0}}
+@keyframes loginCheck{to{stroke-dashoffset:0}}
+@keyframes loginShake{0%,100%{transform:translateX(0)}20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+@keyframes loginSuccessGlow{50%{box-shadow:0 0 75px rgba(62,218,168,.22),0 28px 100px rgba(0,0,0,.55)}}
+@keyframes loginDrift{to{transform:translate3d(35px,-25px,0)}}
+@keyframes loginOrbit{to{transform:translate(-50%,-50%) rotate(360deg)}}
+@media(max-width:520px){
+ #loginModal{padding:16px}
+ #loginModal .login-modal{padding:24px 20px;border-radius:17px}
+ #loginModal .brand-mark{width:40px;height:40px}
+}
+@media(prefers-reduced-motion:reduce){
+ #loginModal:before,#loginModal:after,#loginModal .login-particles:before,#loginModal .login-particles:after,
+ #loginModal .login-modal,#loginModal .login-spinner,#loginModal .success-ring,#loginModal .success-check{animation:none!important}
+ #loginModal *{transition:none!important}
+}
+
 </style>
 <link rel="icon" type="image/png" sizes="32x32" href="./favicon.png">
 <link rel="shortcut icon" type="image/png" href="./favicon.png">
@@ -886,7 +978,7 @@ button:disabled{cursor:not-allowed!important}
 
 </section><footer><span>PERSONAL STORAGE · Personal files management</span><span>Connected to Cloudflare Worker and Telegram</span><span class="footer-watermark">Designed &amp; Developed by <strong>Hendri Septian</strong> · © 2026</span></footer>
 </main></div>
-<div class="modal-backdrop" id="loginModal"><form class="modal" id="loginForm"><div class="brand" style="padding:0 0 16px"><div class="brand-mark"><img src="./favicon.png" alt="PERSONAL STORAGE"></div><div><strong>PERSONAL STORAGE</strong><small>Secure owner login</small></div></div><h2>Welcome back</h2><p>Enter your password to access your private storage.</p><div class="field"><label for="passwordInput">Storage password</label><input id="passwordInput" type="password" autocomplete="current-password" required placeholder="Enter password"></div><div class="error" id="loginError"></div><button class="btn primary" id="loginSubmit" type="submit">Login to Vault</button></form></div>
+<div class="modal-backdrop" id="loginModal"><div class="login-particles" aria-hidden="true"></div><form class="modal login-modal" id="loginForm"><div class="brand" style="padding:0 0 16px"><div class="brand-mark"><img src="./favicon.png" alt="PERSONAL STORAGE"></div><div><strong>PERSONAL STORAGE</strong><small>Secure owner login</small></div></div><h2>Welcome back</h2><p>Enter your password to access your private storage.</p><div class="field login-password-field"><label for="passwordInput">Storage password</label><input id="passwordInput" type="password" autocomplete="current-password" required placeholder="Enter password"></div><div class="login-strength" aria-hidden="true"><span></span></div><div class="error" id="loginError" role="status" aria-live="polite"></div><button class="btn primary login-submit" id="loginSubmit" type="submit"><span class="login-button-label">Login to Vault</span><span class="login-spinner" aria-hidden="true"></span></button><div class="login-success" aria-hidden="true"><svg viewBox="0 0 72 72"><circle class="success-ring" cx="36" cy="36" r="30"></circle><path class="success-check" d="M21 37l10 10 21-23"></path></svg><strong>Access granted</strong></div></form></div>
 <div class="modal-backdrop hidden" id="passwordConfirmModal" style="z-index:50"><form class="modal" id="passwordConfirmForm"><h2 id="passwordConfirmTitle">Confirm deletion</h2><p id="passwordConfirmMessage">Enter your PERSONAL STORAGE password to continue.</p><div class="field"><label for="passwordConfirmInput">Storage password</label><input id="passwordConfirmInput" type="password" autocomplete="current-password" required placeholder="Enter password"></div><div style="display:flex;gap:10px"><button class="btn" id="passwordConfirmCancel" type="button">Cancel</button><button class="btn primary" id="passwordConfirmSubmit" type="submit">Confirm</button></div></form></div>
 <div class="modal-backdrop hidden" id="shareModal" style="z-index:60"><div class="modal" style="max-width:620px;width:min(620px,calc(100vw - 32px))"><div class="share-header"><h2 style="margin:0">Share files</h2><button class="btn" id="shareClose" type="button" aria-label="Close share dialog" title="Close">×</button></div><p class="sub" id="shareSelectedSummary">Select files to share.</p><div class="field"><label for="shareName">Share name</label><input id="shareName" type="text" maxlength="60" placeholder="Example: Project documents" autocomplete="off"></div><div class="field"><label for="shareDuration">Link expiration</label><select id="shareDuration"><option value="24h" selected>24 hours</option><option value="1h">1 hour</option><option value="6h">6 hours</option><option value="7d">7 days</option><option value="30d">30 days</option></select></div><button class="btn primary" id="createShareLink" type="button">Generate link &amp; copy</button><div class="field hidden" id="shareResultWrap"><label for="shareResultUrl">Share link</label><input id="shareResultUrl" type="text" readonly><div style="display:flex;gap:8px;margin-top:8px"><button class="btn" id="copyShareLink" type="button">Copy link</button></div><small id="shareExpiryLabel" class="sub"></small></div><hr style="border:0;border-top:1px solid var(--line);width:100%;margin:12px 0"><div class="share-links-heading"><strong>Active and recent links</strong><button class="btn" id="refreshShareLinks" type="button">Refresh</button></div><div id="shareLinksList" class="activity" style="max-height:220px;overflow:auto;margin-top:8px"><div class="empty">Loading links…</div></div><p class="sub" style="font-size:11px">Anyone with the link can download the included files until the link expires or you revoke it. Each files must be 20 MiB or smaller.</p></div></div><div class="preview-backdrop hidden" id="previewModal" role="dialog" aria-modal="true" aria-label="File preview"><div class="preview-window"><div class="preview-head"><div class="preview-title" id="previewTitle">Preview</div><div class="preview-spacer"></div><button class="btn" id="previewOpen" type="button">Open in new tab</button><button class="btn" id="previewClose" type="button">Close</button></div><div class="preview-body" id="previewBody"><div class="preview-hint">Loading preview…</div></div></div></div>
 <div id="toast" class="toast hidden"></div>
@@ -1013,7 +1105,25 @@ async function api(path,options={}){
 function showLogin(){ $("loginModal").classList.remove("hidden");$("passwordInput").focus(); }
 function hideLogin(){ $("loginModal").classList.add("hidden"); }
 function logout(show=true){invalidatePersistentApiCache();token="";localStorage.removeItem("pv_token");sessionStorage.removeItem("pv_token");$("connectionStatus").textContent="● Login required";$("connectionStatus").classList.remove("ok");showLogin();if(show)toast("You have been logged out.");}
-$("loginForm").addEventListener("submit",async e=>{e.preventDefault();$("loginSubmit").disabled=true;$("loginError").textContent="Memeriksa password…";try{const r=await fetch(API_BASE+"/api/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:$("passwordInput").value})});const data=await r.json();if(!r.ok)throw new Error(data.error||"Login failed");invalidatePersistentApiCache();token=data.token;localStorage.setItem("pv_token",token);sessionStorage.removeItem("pv_token");$("passwordInput").value="";$("loginError").textContent="";hideLogin();await initialize();}catch(err){$("loginError").textContent=err.message;}finally{$("loginSubmit").disabled=false;}});
+const loginModal=$("loginModal");
+function resetLoginAnimation(){loginModal.classList.remove("is-loading","is-error","is-success","is-leaving");$("loginSubmit").disabled=false;}
+$("passwordInput").addEventListener("input",()=>{const value=$("passwordInput").value;const strength=Math.min(100,Math.round((value.length/16)*100));loginModal.querySelector(".login-strength span").style.width=strength+"%";loginModal.classList.remove("is-error");$("loginError").textContent="";});
+$("loginForm").addEventListener("submit",async e=>{
+ e.preventDefault();if(loginModal.classList.contains("is-loading"))return;
+ const password=$("passwordInput").value;if(!password){$("passwordInput").focus();return;}
+ loginModal.classList.remove("is-error","is-success","is-leaving");loginModal.classList.add("is-loading");$("loginSubmit").disabled=true;$("loginError").textContent="Checking credentials…";
+ try{
+  const r=await fetch(API_BASE+"/api/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password})});
+  const data=await r.json();if(!r.ok)throw new Error(data.error||"Login failed");
+  invalidatePersistentApiCache();token=data.token;localStorage.setItem("pv_token",token);sessionStorage.removeItem("pv_token");
+  $("passwordInput").value="";$("loginError").textContent="";loginModal.classList.remove("is-loading");loginModal.classList.add("is-success");
+  await new Promise(resolve=>setTimeout(resolve,1050));
+  loginModal.classList.add("is-leaving");await new Promise(resolve=>setTimeout(resolve,360));
+  hideLogin();resetLoginAnimation();await initialize();
+ }catch(err){
+  loginModal.classList.remove("is-loading","is-success");loginModal.classList.add("is-error");$("loginError").textContent=err.message||"Login failed";$("loginSubmit").disabled=false;
+ }
+});
 $("logoutBtn").addEventListener("click",()=>logout());
 async function initialize(){try{await loadDashboard();$("connectionStatus").textContent="● Backend connected";$("connectionStatus").classList.add("ok");}catch(e){$("connectionStatus").textContent="● Connection error";$("connectionStatus").classList.remove("ok");toast(e.message,true);}finally{loadD1Usage();}}
 function formatCompactRows(value){const n=Number(value)||0;if(n>=1000000)return Number((n/1000000).toFixed(n>=10000000?1:2))+"M";if(n>=1000)return Number((n/1000).toFixed(1))+"K";return Math.round(n).toLocaleString("en-US");}
