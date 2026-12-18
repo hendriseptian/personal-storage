@@ -1402,8 +1402,10 @@ function renderFolderTree(){
  const heading=document.createElement("div");heading.className="year-tree-heading";heading.textContent="STORAGE SPACES";grid.append(heading);
  const icons={"PROJECT STORAGE":"📁","PERSONAL STORAGE":"🔐","IPAD STORAGE":"📱","IPHONE STORAGE":"📲"};
  const stack=(childrenByParent.get("")||[]).map(f=>({f,depth:0})).reverse();
- while(stack.length){
+ const MAX_TREE_ROWS=500;let renderedRows=0,hasMoreTreeRows=false;
+ while(stack.length&&renderedRows<MAX_TREE_ROWS){
   const {f,depth}=stack.pop(),path=f.folder_path,children=childrenByParent.get(path)||[],hasChildren=children.length>0;
+  renderedRows++;
   const isRoot=rootSet.has(path),isYear=/^(19|20)\d{2}$/.test(f.folder_name);
   const row=document.createElement("div");row.className="tree-node "+(isYear?"year-node":"project-node")+(activeFolder===path?" active":"");row.dataset.depth=String(depth);row.style.setProperty("--tree-depth",String(depth));
   const toggle=document.createElement("button");toggle.className="tree-toggle"+(hasChildren?"":" spacer");toggle.type="button";toggle.textContent=hasChildren?(expandedFolders.has(path)?"▾":"▸"):"·";toggle.title=hasChildren?"Expand/collapse":"No subfolders";
@@ -1414,11 +1416,20 @@ function renderFolderTree(){
   row.append(toggle,label,count,del);grid.append(row);
   if(hasChildren&&expandedFolders.has(path)){const kids=children.slice().reverse();for(const child of kids)stack.push({f:child,depth:depth+1});}
  }
+ hasMoreTreeRows=stack.length>0;
+ if(hasMoreTreeRows){
+  const more=document.createElement("div");more.className="tree-render-limit";
+  more.textContent="Folder tree limited to "+MAX_TREE_ROWS+" visible rows. Collapse some branches to browse more efficiently.";
+  grid.append(more);
+ }
  if(!allFolders.length)grid.innerHTML='<div class="empty">No folders yet. Create a year folder or upload a project.</div>';
  const sel=$("targetFolder"),current=sel.value;
- if(!sel.dataset.optionsReady||sel.options.length!==allFolders.length+1){
-  sel.innerHTML='<option value="">Root folder</option>'+allFolders.map(f=>'<option value="'+esc(f.folder_path)+'">'+esc(f.folder_path)+'</option>').join("");
-  sel.dataset.optionsReady="1";
+ const MAX_FOLDER_OPTIONS=1000;
+ if(!sel.dataset.optionsReady||sel.dataset.optionsCount!==String(allFolders.length)){
+  const options=allFolders.slice(0,MAX_FOLDER_OPTIONS);
+  sel.innerHTML='<option value="">Root folder</option>'+options.map(f=>'<option value="'+esc(f.folder_path)+'">'+esc(f.folder_path)+'</option>').join("");
+  if(allFolders.length>MAX_FOLDER_OPTIONS){const note=document.createElement("option");note.disabled=true;note.textContent="Search and select from first "+MAX_FOLDER_OPTIONS+" folders";sel.append(note);}
+  sel.dataset.optionsReady="1";sel.dataset.optionsCount=String(allFolders.length);
  }
  if([...sel.options].some(o=>o.value===current))sel.value=current;else if(activeFolder)sel.value=activeFolder;
  renderExplorerBreadcrumb();
