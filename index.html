@@ -1100,6 +1100,12 @@ button:disabled{cursor:not-allowed!important}
  .topbar .top-actions .status:after{width:7px!important;height:7px!important}
 }
 
+
+/* Refresh toolbar icon matches the other controls in color and stroke weight. */
+.explorer-toolbar .nav-refresh-btn{color:#dce9fb!important}
+.explorer-toolbar .nav-refresh-btn:hover{color:#fff!important}
+.explorer-toolbar .nav-refresh-btn svg{stroke-width:1.8!important;stroke-linecap:round!important;stroke-linejoin:round!important}
+
 </style>
 <link rel="icon" type="image/png" sizes="32x32" href="./favicon.png">
 <link rel="shortcut icon" type="image/png" href="./favicon.png">
@@ -1122,7 +1128,7 @@ button:disabled{cursor:not-allowed!important}
   <button class="btn nav-icon-btn" id="explorerUp" type="button" title="Go to parent folder" aria-label="Go to parent folder"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
   <button class="btn nav-icon-btn" id="explorerNewFolder" type="button" title="Create new folder" aria-label="Create new folder"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5A2.5 2.5 0 0 1 6 5h4l2 2h6a2.5 2.5 0 0 1 2.5 2.5v8A2.5 2.5 0 0 1 18 20H6a2.5 2.5 0 0 1-2.5-2.5z"/><path d="M12 10v7m-3.5-3.5h7"/></svg></button>
   <button class="btn nav-icon-btn" id="explorerUploadFolderTop" type="button" title="Upload folder" aria-label="Upload folder"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 8A2.5 2.5 0 0 1 6 5.5h4l2 2h6A2.5 2.5 0 0 1 20.5 10v8A2.5 2.5 0 0 1 18 20.5H6A2.5 2.5 0 0 1 3.5 18z"/><path d="M12 17V10m-3 3 3-3 3 3"/></svg></button>
-  <button class="btn nav-icon-btn nav-refresh-btn" id="explorerRefreshTop" type="button" title="Refresh folders and files" aria-label="Refresh folders and files"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.6 9A7 7 0 0 1 18 6l2 6M4 12l2 6a7 7 0 0 0 12.4-3"/></svg></button>
+  <button class="btn nav-icon-btn nav-refresh-btn" id="explorerRefreshTop" type="button" title="Refresh folders and files" aria-label="Refresh folders and files"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-4L4 9"/><path d="M4 5v4h4"/><path d="M4 13a8 8 0 0 0 14.9 4L20 15"/><path d="M20 19v-4h-4"/></svg></button>
   <div class="explorer-breadcrumb" id="explorerBreadcrumb"><button type="button" data-path="">PERSONAL STORAGE</button></div>
 </div>
  <div class="stats">
