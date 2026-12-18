@@ -790,20 +790,22 @@ button:disabled{cursor:not-allowed!important}
 
 /* Header identity: fixed product name, not the current folder/path breadcrumb. */
 .topbar .topbar-brand{
- display:flex!important;align-items:baseline!important;gap:9px!important;
- min-width:0!important;white-space:nowrap!important;overflow:hidden!important;
- text-overflow:ellipsis!important;color:#e8eef8!important;
+ display:flex!important;flex-direction:column!important;align-items:flex-start!important;
+ justify-content:center!important;gap:2px!important;
+ min-width:0!important;white-space:normal!important;overflow:hidden!important;
+ text-overflow:ellipsis!important;color:#e8eef8!important;line-height:1.15!important;
 }
 .topbar .topbar-brand>strong{
  color:#e8eef8!important;font-size:12px!important;font-weight:750!important;
  letter-spacing:.045em!important;
 }
 .topbar .topbar-brand>span{
- color:#91a2ba!important;font-size:11px!important;font-weight:500!important;
+ color:#91a2ba!important;font-size:10px!important;font-weight:500!important;
+ line-height:1.15!important;
 }
 .topbar .topbar-brand .topbar-route-state{display:none!important}
 @media(max-width:680px){
- .topbar .topbar-brand{gap:6px!important}
+ .topbar .topbar-brand{gap:2px!important}
  .topbar .topbar-brand>strong{font-size:10px!important}
  .topbar .topbar-brand>span{font-size:10px!important}
 }
