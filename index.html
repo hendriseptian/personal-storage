@@ -1340,6 +1340,35 @@ body{background:radial-gradient(ellipse at 72% -15%,#17345a 0%,transparent 42%),
  .explorer-primary-actions #explorerUploadFiles svg{width:20px!important;height:20px!important}
 }
 
+
+/* Align folder and file overflow menus to one shared Action column edge. */
+#fileTable td.action-cell{
+ width:104px!important;min-width:104px!important;
+ text-align:right!important;white-space:nowrap!important;
+ padding-left:8px!important;padding-right:12px!important;
+}
+#fileTable td.action-cell .action-inline{
+ display:flex!important;align-items:center!important;justify-content:flex-end!important;
+ width:100%!important;gap:6px!important;margin:0!important;
+}
+#fileTable td.action-cell .action-menu{
+ display:inline-flex!important;flex:0 0 34px!important;
+ width:34px!important;height:32px!important;align-items:center!important;
+ justify-content:center!important;margin:0!important;
+}
+#fileTable td.action-cell .action-menu>summary{
+ box-sizing:border-box!important;flex:0 0 34px!important;
+ width:34px!important;height:32px!important;margin:0!important;
+}
+#fileTable td.action-cell .folder-open-link,
+#fileTable td.action-cell .action-icon-btn{
+ box-sizing:border-box!important;flex:0 0 34px!important;
+ width:34px!important;min-width:34px!important;height:32px!important;
+ display:inline-flex!important;align-items:center!important;justify-content:center!important;
+ margin:0!important;padding:0!important;
+}
+#fileTable td.action-cell .folder-open-link{white-space:nowrap!important;font-size:10px!important}
+
 </style>
 <link rel="icon" type="image/png" sizes="32x32" href="./favicon.png">
 <link rel="shortcut icon" type="image/png" href="./favicon.png">
