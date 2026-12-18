@@ -1275,6 +1275,43 @@ body{background:radial-gradient(ellipse at 72% -15%,#17345a 0%,transparent 42%),
  .btn,.nav button{transition:none!important}
 }
 
+
+/* Restore visible icons on bulk file actions (download, share, move). */
+#downloadSelected.selection-icon-btn,
+#shareSelected.selection-icon-btn,
+#moveSelected.selection-icon-btn{
+ display:inline-flex!important;align-items:center!important;justify-content:center!important;
+ gap:5px!important;min-width:48px!important;width:auto!important;height:34px!important;
+ padding:5px 8px!important;flex:0 0 auto!important;color:#e5efff!important;
+}
+#downloadSelected.selection-icon-btn svg,
+#shareSelected.selection-icon-btn svg,
+#moveSelected.selection-icon-btn svg{
+ display:block!important;visibility:visible!important;opacity:1!important;
+ width:17px!important;height:17px!important;min-width:17px!important;min-height:17px!important;
+ flex:0 0 17px!important;fill:none!important;stroke:currentColor!important;
+ stroke-width:2!important;stroke-linecap:round!important;stroke-linejoin:round!important;
+}
+#downloadSelected .selection-count,
+#shareSelected .selection-count,
+#moveSelected .selection-count{
+ display:inline-flex!important;align-items:center!important;justify-content:center!important;
+ min-width:15px!important;height:18px!important;padding:0 4px!important;
+ border-radius:5px!important;background:#244d7c!important;color:#fff!important;
+ font-size:10px!important;font-weight:700!important;line-height:1!important;
+}
+#downloadSelected{background:#173b60!important;border-color:#376b9f!important}
+#shareSelected{background:#173d3b!important;border-color:#347b70!important}
+#moveSelected{background:#30264f!important;border-color:#66539a!important}
+@media(max-width:680px){
+ #downloadSelected.selection-icon-btn,#shareSelected.selection-icon-btn,#moveSelected.selection-icon-btn{
+  min-width:43px!important;height:34px!important;padding:4px 6px!important;gap:4px!important
+ }
+ #downloadSelected.selection-icon-btn svg,#shareSelected.selection-icon-btn svg,#moveSelected.selection-icon-btn svg{
+  width:16px!important;height:16px!important;min-width:16px!important;min-height:16px!important;flex-basis:16px!important
+ }
+}
+
 </style>
 <link rel="icon" type="image/png" sizes="32x32" href="./favicon.png">
 <link rel="shortcut icon" type="image/png" href="./favicon.png">
