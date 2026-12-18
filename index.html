@@ -752,6 +752,14 @@ button:disabled{cursor:not-allowed!important}
  }
 }
 
+
+/* Remove duplicate Folder navigation refresh control.
+   Keep the hidden refreshFolders hook so the top toolbar refresh keeps working. */
+#folderPanel #refreshFolders,
+#folderPanel .panel-head > div:has(>#refreshFolders){
+ display:none!important;
+}
+
 </style>
 <link rel="icon" type="image/png" sizes="32x32" href="./favicon.png">
 <link rel="shortcut icon" type="image/png" href="./favicon.png">
