@@ -683,6 +683,44 @@ button:disabled{cursor:not-allowed!important}
 .nav button.active{background:linear-gradient(100deg,#17345a 0%,#172b4b 100%)!important;box-shadow:inset 3px 0 #59b9ff,0 0 0 1px #2c5d91!important}
 .app.sidebar-collapsed .nav .ico,.app.sidebar-collapsed .nav button .ico{display:block!important;width:30px!important;min-width:30px!important;height:30px!important;min-height:30px!important;flex:0 0 30px!important;font-size:0!important;line-height:0!important;opacity:1!important;visibility:visible!important}
 @media(max-width:700px){.app.mobile-nav-open .sidebar .nav button .ico{display:block!important;width:30px!important;min-width:30px!important;height:30px!important;min-height:30px!important;flex:0 0 30px!important}}
+
+/* Sidebar brand header: prevent title/subtitle collision in expanded mode. */
+.sidebar .brand{
+ display:flex!important;flex-flow:row nowrap!important;align-items:center!important;
+ width:100%!important;min-width:0!important;max-width:100%!important;
+ gap:9px!important;overflow:hidden!important;
+}
+.sidebar .brand-mark{
+ flex:0 0 38px!important;width:38px!important;min-width:38px!important;
+ height:38px!important;min-height:38px!important;position:relative!important;z-index:1!important;
+}
+.sidebar .brand-copy{
+ display:flex!important;flex:1 1 0!important;flex-direction:column!important;
+ align-items:flex-start!important;justify-content:center!important;
+ width:0!important;min-width:0!important;max-width:100%!important;
+ overflow:hidden!important;white-space:normal!important;line-height:1.2!important;
+}
+.sidebar .brand-copy strong{
+ display:block!important;width:100%!important;max-width:100%!important;
+ margin:0!important;padding:0!important;font-size:11px!important;line-height:1.25!important;
+ letter-spacing:.55px!important;white-space:nowrap!important;overflow:hidden!important;
+ text-overflow:ellipsis!important;
+}
+.sidebar .brand-copy small{
+ display:block!important;width:100%!important;max-width:100%!important;
+ margin-top:3px!important;font-size:9px!important;line-height:1.25!important;
+ white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;
+}
+.sidebar .sidebar-toggle{
+ flex:0 0 28px!important;width:28px!important;min-width:28px!important;
+ height:28px!important;margin:0 0 0 auto!important;position:relative!important;z-index:1!important;
+}
+.app.sidebar-collapsed .sidebar .brand{
+ width:100%!important;justify-content:center!important;gap:0!important;
+}
+.app.sidebar-collapsed .sidebar .brand-copy,
+.app.sidebar-collapsed .sidebar .sidebar-toggle{display:none!important}
+
 </style><link rel="icon" type="image/png" sizes="32x32" href="./favicon.png">
 <link rel="shortcut icon" href="./favicon.png">
 </head>
