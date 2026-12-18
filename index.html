@@ -787,6 +787,27 @@ button:disabled{cursor:not-allowed!important}
  .topbar .top-actions #logoutBtn{height:36px!important;min-height:36px!important;padding:0 12px!important;border-radius:999px!important}
 }
 
+
+/* Header identity: fixed product name, not the current folder/path breadcrumb. */
+.topbar .topbar-brand{
+ display:flex!important;align-items:baseline!important;gap:9px!important;
+ min-width:0!important;white-space:nowrap!important;overflow:hidden!important;
+ text-overflow:ellipsis!important;color:#e8eef8!important;
+}
+.topbar .topbar-brand>strong{
+ color:#e8eef8!important;font-size:12px!important;font-weight:750!important;
+ letter-spacing:.045em!important;
+}
+.topbar .topbar-brand>span{
+ color:#91a2ba!important;font-size:11px!important;font-weight:500!important;
+}
+.topbar .topbar-brand .topbar-route-state{display:none!important}
+@media(max-width:680px){
+ .topbar .topbar-brand{gap:6px!important}
+ .topbar .topbar-brand>strong{font-size:10px!important}
+ .topbar .topbar-brand>span{font-size:10px!important}
+}
+
 </style>
 <link rel="icon" type="image/png" sizes="32x32" href="./favicon.png">
 <link rel="shortcut icon" type="image/png" href="./favicon.png">
@@ -802,7 +823,7 @@ button:disabled{cursor:not-allowed!important}
  <div class="side-bottom"><strong>Telegram Storage</strong><p>Original files are stored in your private Telegram topic.</p><div class="side-storage"><div class="side-storage-head"><span>Storage used</span><span>▤</span></div><strong class="side-storage-value" id="sidebarStorageUsed">—</strong><span class="side-storage-note">Total indexed files size</span></div></div>
 </aside>
 <main>
-<header class="topbar"><div style="display:flex;align-items:center;gap:12px"><button class="mobile-menu" aria-label="Menu">☰</button><div class="crumb">PERSONAL STORAGE <span style="color:#536782">/</span> <b id="crumbView">Dashboard</b></div></div><div class="top-actions"><div class="d1-usage" id="d1Usage" title="Pemakaian D1 Rows Read today"><span class="d1-usage-icon" aria-hidden="true"></span><span class="d1-usage-center" id="d1UsagePercent" aria-hidden="true">—</span><span class="d1-usage-copy"><strong>Rows Read <b id="d1RowsRead">—</b></strong><small id="d1UsageMeta">Daily quota</small></span></div><span class="status" id="connectionStatus">● Checking backend</span><button class="btn" id="logoutBtn">Logout</button><div class="avatar">H</div></div></header>
+<header class="topbar"><div style="display:flex;align-items:center;gap:12px"><button class="mobile-menu" aria-label="Menu">☰</button><div class="crumb topbar-brand" aria-label="Personal Storage — Private File Storage"><strong>PERSONAL STORAGE</strong><span>Private File Storage</span><b id="crumbView" class="topbar-route-state" aria-hidden="true">Dashboard</b></div></div><div class="top-actions"><div class="d1-usage" id="d1Usage" title="Pemakaian D1 Rows Read today"><span class="d1-usage-icon" aria-hidden="true"></span><span class="d1-usage-center" id="d1UsagePercent" aria-hidden="true">—</span><span class="d1-usage-copy"><strong>Rows Read <b id="d1RowsRead">—</b></strong><small id="d1UsageMeta">Daily quota</small></span></div><span class="status" id="connectionStatus">● Checking backend</span><button class="btn" id="logoutBtn">Logout</button><div class="avatar">H</div></div></header>
 <section class="content">
  <div class="welcome"><div><h1 id="pageTitle">Your files, organized.</h1><p class="sub" id="pageSub">A single place for your personal documents and project files.</p></div><button class="btn primary" id="uploadTop">＋ Upload files</button></div>
 <div class="explorer-toolbar">
