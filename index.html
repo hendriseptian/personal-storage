@@ -879,7 +879,10 @@ button:disabled{cursor:not-allowed!important}
 #loginModal.is-loading .login-submit{pointer-events:none;background-position:100% 0}
 #loginModal.is-loading .login-button-label{display:none}
 #loginModal.is-loading .login-spinner{display:inline-block}
-#loginModal.is-error .login-modal{animation:loginShake .38s ease}
+/* Keep the login card stationary after a rejected password; animate only the field. */
+#loginModal.is-error .login-modal{animation:none!important;transform:none!important;filter:none!important}
+#loginModal.is-error .login-password-field input{animation:loginInputError .32s ease}
+@keyframes loginInputError{0%,100%{transform:translateX(0)}25%{transform:translateX(-3px)}50%{transform:translateX(3px)}75%{transform:translateX(-1px)}}
 #loginModal .login-success{display:none;align-items:center;justify-content:center;flex-direction:column;gap:8px;margin-top:12px;color:#71e7bd;font-size:13px}
 #loginModal .login-success svg{width:62px;height:62px;overflow:visible}
 #loginModal .success-ring,#loginModal .success-check{fill:none;stroke:#4cdaa8;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round}
