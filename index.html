@@ -696,6 +696,30 @@ button:disabled{cursor:not-allowed!important}
 .app.sidebar-collapsed .sidebar .brand-copy,.app.sidebar-collapsed .sidebar .sidebar-toggle{display:none!important}
 
 
+
+/* Icon alignment only: center sidebar sprite icons inside their selection buttons. */
+.app.sidebar-collapsed .nav button{
+ display:flex!important;
+ justify-content:center!important;
+ align-items:center!important;
+}
+.app.sidebar-collapsed .nav button .ico{
+ position:relative!important;
+ inset:auto!important;
+ display:block!important;
+ flex:0 0 30px!important;
+ width:30px!important;
+ min-width:30px!important;
+ max-width:30px!important;
+ height:30px!important;
+ min-height:30px!important;
+ max-height:30px!important;
+ margin:0 auto!important;
+ padding:0!important;
+ line-height:0!important;
+ text-align:center!important;
+}
+
 </style>
 <link rel="icon" type="image/png" sizes="32x32" href="./favicon.png">
 <link rel="shortcut icon" type="image/png" href="./favicon.png">
