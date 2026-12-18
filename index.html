@@ -855,6 +855,15 @@ button:disabled{cursor:not-allowed!important}
  border-color:#62b4ff;background:rgba(8,22,40,.95);
  box-shadow:0 0 0 3px rgba(65,153,239,.13),0 8px 24px rgba(25,107,190,.10);
 }
+/* Wrong-password particle shatter — confined to the login password field. */
+#loginModal .login-password-field{overflow:visible}
+#loginModal .login-shatter-layer{position:absolute;left:14px;right:14px;top:43px;height:22px;z-index:3;pointer-events:none;overflow:visible}
+#loginModal .login-shatter-particle{position:absolute;left:var(--x);top:50%;width:var(--size);height:var(--size);border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff 0 18%,#a8eaff 42%,#42a8ff 100%);box-shadow:0 0 7px rgba(105,203,255,.95),0 0 15px rgba(58,150,255,.55);opacity:0;animation:loginShatter .68s cubic-bezier(.12,.68,.22,1) forwards;animation-delay:var(--delay)}
+#loginModal.is-shattering .login-password-field input{color:transparent!important;-webkit-text-fill-color:transparent!important;caret-color:transparent!important}
+#loginModal.is-shattering .login-password-field input{border-color:#ff526c;box-shadow:0 0 0 1px rgba(255,65,91,.18),0 0 22px rgba(255,48,77,.2)}
+#loginModal.is-shattering .login-password-field{animation:loginFieldImpact .34s ease}
+@keyframes loginShatter{0%{opacity:0;transform:translate(0,0) scale(.45)}12%{opacity:1;transform:translate(0,0) scale(1.15)}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.05)}}
+@keyframes loginFieldImpact{0%,100%{transform:translateX(0)}25%{transform:translateX(-3px)}50%{transform:translateX(3px)}75%{transform:translateX(-1px)}}
 #loginModal .login-strength{height:2px;background:rgba(105,145,190,.13);border-radius:5px;overflow:hidden;margin:-5px 1px 12px}
 #loginModal .login-strength span{display:block;width:0;height:100%;background:linear-gradient(90deg,#397ee8,#39d5b0);transition:width .28s ease}
 #loginModal .error{min-height:18px;margin:2px 0 8px}
@@ -978,7 +987,7 @@ button:disabled{cursor:not-allowed!important}
 
 </section><footer><span>PERSONAL STORAGE · Personal files management</span><span>Connected to Cloudflare Worker and Telegram</span><span class="footer-watermark">Designed &amp; Developed by <strong>Hendri Septian</strong> · © 2026</span></footer>
 </main></div>
-<div class="modal-backdrop" id="loginModal"><div class="login-particles" aria-hidden="true"></div><form class="modal login-modal" id="loginForm"><div class="brand" style="padding:0 0 16px"><div class="brand-mark"><img src="./favicon.png" alt="PERSONAL STORAGE"></div><div><strong>PERSONAL STORAGE</strong><small>Secure owner login</small></div></div><h2>Welcome back</h2><p>Enter your password to access your private storage.</p><div class="field login-password-field"><label for="passwordInput">Storage password</label><input id="passwordInput" type="password" autocomplete="current-password" required placeholder="Enter password"></div><div class="login-strength" aria-hidden="true"><span></span></div><div class="error" id="loginError" role="status" aria-live="polite"></div><button class="btn primary login-submit" id="loginSubmit" type="submit"><span class="login-button-label">Login</span><span class="login-spinner" aria-hidden="true"></span></button><div class="login-success" aria-hidden="true"><svg viewBox="0 0 72 72"><circle class="success-ring" cx="36" cy="36" r="30"></circle><path class="success-check" d="M21 37l10 10 21-23"></path></svg><strong>Access granted</strong></div></form></div>
+<div class="modal-backdrop" id="loginModal"><div class="login-particles" aria-hidden="true"></div><form class="modal login-modal" id="loginForm"><div class="brand" style="padding:0 0 16px"><div class="brand-mark"><img src="./favicon.png" alt="PERSONAL STORAGE"></div><div><strong>PERSONAL STORAGE</strong><small>Secure owner login</small></div></div><h2>Welcome back</h2><p>Enter your password to access your private storage.</p><div class="field login-password-field"><label for="passwordInput">Storage password</label><input id="passwordInput" type="password" autocomplete="current-password" required placeholder="Enter password"><div class="login-shatter-layer" aria-hidden="true"></div></div><div class="login-strength" aria-hidden="true"><span></span></div><div class="error" id="loginError" role="status" aria-live="polite"></div><button class="btn primary login-submit" id="loginSubmit" type="submit"><span class="login-button-label">Login</span><span class="login-spinner" aria-hidden="true"></span></button><div class="login-success" aria-hidden="true"><svg viewBox="0 0 72 72"><circle class="success-ring" cx="36" cy="36" r="30"></circle><path class="success-check" d="M21 37l10 10 21-23"></path></svg><strong>Access granted</strong></div></form></div>
 <div class="modal-backdrop hidden" id="passwordConfirmModal" style="z-index:50"><form class="modal" id="passwordConfirmForm"><h2 id="passwordConfirmTitle">Confirm deletion</h2><p id="passwordConfirmMessage">Enter your PERSONAL STORAGE password to continue.</p><div class="field"><label for="passwordConfirmInput">Storage password</label><input id="passwordConfirmInput" type="password" autocomplete="current-password" required placeholder="Enter password"></div><div style="display:flex;gap:10px"><button class="btn" id="passwordConfirmCancel" type="button">Cancel</button><button class="btn primary" id="passwordConfirmSubmit" type="submit">Confirm</button></div></form></div>
 <div class="modal-backdrop hidden" id="shareModal" style="z-index:60"><div class="modal" style="max-width:620px;width:min(620px,calc(100vw - 32px))"><div class="share-header"><h2 style="margin:0">Share files</h2><button class="btn" id="shareClose" type="button" aria-label="Close share dialog" title="Close">×</button></div><p class="sub" id="shareSelectedSummary">Select files to share.</p><div class="field"><label for="shareName">Share name</label><input id="shareName" type="text" maxlength="60" placeholder="Example: Project documents" autocomplete="off"></div><div class="field"><label for="shareDuration">Link expiration</label><select id="shareDuration"><option value="24h" selected>24 hours</option><option value="1h">1 hour</option><option value="6h">6 hours</option><option value="7d">7 days</option><option value="30d">30 days</option></select></div><button class="btn primary" id="createShareLink" type="button">Generate link &amp; copy</button><div class="field hidden" id="shareResultWrap"><label for="shareResultUrl">Share link</label><input id="shareResultUrl" type="text" readonly><div style="display:flex;gap:8px;margin-top:8px"><button class="btn" id="copyShareLink" type="button">Copy link</button></div><small id="shareExpiryLabel" class="sub"></small></div><hr style="border:0;border-top:1px solid var(--line);width:100%;margin:12px 0"><div class="share-links-heading"><strong>Active and recent links</strong><button class="btn" id="refreshShareLinks" type="button">Refresh</button></div><div id="shareLinksList" class="activity" style="max-height:220px;overflow:auto;margin-top:8px"><div class="empty">Loading links…</div></div><p class="sub" style="font-size:11px">Anyone with the link can download the included files until the link expires or you revoke it. Each files must be 20 MiB or smaller.</p></div></div><div class="preview-backdrop hidden" id="previewModal" role="dialog" aria-modal="true" aria-label="File preview"><div class="preview-window"><div class="preview-head"><div class="preview-title" id="previewTitle">Preview</div><div class="preview-spacer"></div><button class="btn" id="previewOpen" type="button">Open in new tab</button><button class="btn" id="previewClose" type="button">Close</button></div><div class="preview-body" id="previewBody"><div class="preview-hint">Loading preview…</div></div></div></div>
 <div id="toast" class="toast hidden"></div>
@@ -1108,15 +1117,36 @@ function showLogin(){ $("loginModal").classList.remove("hidden");$("passwordInpu
 function hideLogin(){ $("loginModal").classList.add("hidden"); }
 function logout(show=true){invalidatePersistentApiCache();token="";localStorage.removeItem("pv_token");sessionStorage.removeItem("pv_token");$("connectionStatus").textContent="● Login required";$("connectionStatus").classList.remove("ok");showLogin();if(show)toast("You have been logged out.");}
 const loginModal=$("loginModal");
-function resetLoginAnimation(){loginModal.classList.remove("is-loading","is-error","is-success","is-leaving");$("loginSubmit").disabled=false;}
-$("passwordInput").addEventListener("input",()=>{const value=$("passwordInput").value;const strength=Math.min(100,Math.round((value.length/12)*100));loginModal.querySelector(".login-strength span").style.width=strength+"%";loginModal.classList.remove("is-error");$("loginError").textContent="";});
+function resetLoginAnimation(){loginModal.classList.remove("is-loading","is-error","is-success","is-leaving");clearShatterParticles();$("loginSubmit").disabled=false;}
+function clearShatterParticles(){const layer=loginModal.querySelector(".login-shatter-layer");if(layer)layer.replaceChildren();loginModal.classList.remove("is-shattering");}
+function playPasswordShatter(){
+ const input=$("passwordInput"),layer=loginModal.querySelector(".login-shatter-layer");
+ const count=Math.max(1,input.value.length),width=Math.max(1,input.clientWidth-28);
+ layer.replaceChildren();
+ for(let i=0;i<count;i++){
+  const x=count===1?width/2:(i/(count-1))*Math.min(width,Math.max(0,(count-1)*9));
+  for(let j=0;j<2;j++){
+   const p=document.createElement("span");p.className="login-shatter-particle";
+   const angle=(-Math.PI/2)+(Math.PI*2*((i*2+j)/(count*2)));
+   const distance=24+((i*7+j*13)%48);
+   const dx=Math.cos(angle)*distance+(j?8:-8),dy=Math.sin(angle)*distance;
+   p.style.setProperty("--x",Math.min(width,Math.max(0,x+(width-Math.min(width,(count-1)*9))/2))+"px");
+   p.style.setProperty("--dx",dx.toFixed(1)+"px");p.style.setProperty("--dy",dy.toFixed(1)+"px");
+   p.style.setProperty("--size",(j?3:5)+"px");p.style.setProperty("--delay",(j*.018)+"s");layer.appendChild(p);
+  }
+ }
+ input.value="";loginModal.querySelector(".login-strength span").style.width="0%";
+ loginModal.classList.add("is-shattering");
+ window.setTimeout(()=>{clearShatterParticles();input.focus();},760);
+}
+$("passwordInput").addEventListener("input",()=>{clearShatterParticles();const value=$("passwordInput").value;const strength=Math.min(100,Math.round((value.length/12)*100));loginModal.querySelector(".login-strength span").style.width=strength+"%";loginModal.classList.remove("is-error");$("loginError").textContent="";});
 $("loginForm").addEventListener("submit",async e=>{
  e.preventDefault();if(loginModal.classList.contains("is-loading"))return;
  const password=$("passwordInput").value;if(!password){$("passwordInput").focus();return;}
  loginModal.classList.remove("is-error","is-success","is-leaving");loginModal.classList.add("is-loading");$("loginSubmit").disabled=true;$("loginError").textContent="Checking credentials…";
  try{
   const r=await fetch(API_BASE+"/api/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password})});
-  const data=await r.json();if(!r.ok)throw new Error(data.error||"Login failed");
+  const data=await r.json();if(!r.ok){const error=new Error(data.error||"Login failed");error.status=r.status;throw error;}
   invalidatePersistentApiCache();token=data.token;sessionStorage.setItem("pv_token",token);localStorage.removeItem("pv_token");
   $("passwordInput").value="";$("loginError").textContent="";loginModal.classList.remove("is-loading");loginModal.classList.add("is-success");
   await new Promise(resolve=>setTimeout(resolve,1050));
@@ -1124,6 +1154,8 @@ $("loginForm").addEventListener("submit",async e=>{
   hideLogin();resetLoginAnimation();await initialize();
  }catch(err){
   loginModal.classList.remove("is-loading","is-success");loginModal.classList.add("is-error");$("loginError").textContent=err.message||"Login failed";$("loginSubmit").disabled=false;
+  const rejected=err.status===401||err.status===403||/incorrect password|invalid password|wrong password|password salah/i.test(err.message||"");
+  if(rejected)playPasswordShatter();
  }
 });
 $("logoutBtn").addEventListener("click",()=>logout());
