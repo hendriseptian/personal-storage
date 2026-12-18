@@ -1083,6 +1083,23 @@ button:disabled{cursor:not-allowed!important}
  .topbar .top-actions .status:after{width:8px!important;height:8px!important}
 }
 
+
+/* Slightly reduce mobile backend status ring to balance with D1 usage circle. */
+@media(max-width:680px){
+ .topbar .top-actions .status{
+  flex-basis:34px!important;width:34px!important;min-width:34px!important;
+  height:34px!important;min-height:34px!important;
+ }
+ .topbar .top-actions .status:after{width:8px!important;height:8px!important}
+}
+@media(max-width:380px){
+ .topbar .top-actions .status{
+  flex-basis:30px!important;width:30px!important;min-width:30px!important;
+  height:30px!important;min-height:30px!important;
+ }
+ .topbar .top-actions .status:after{width:7px!important;height:7px!important}
+}
+
 </style>
 <link rel="icon" type="image/png" sizes="32x32" href="./favicon.png">
 <link rel="shortcut icon" type="image/png" href="./favicon.png">
