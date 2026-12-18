@@ -760,6 +760,33 @@ button:disabled{cursor:not-allowed!important}
  display:none!important;
 }
 
+
+/* Header controls: consistent pill silhouettes and matched vertical sizing. */
+.topbar .top-actions{align-items:center!important;gap:8px!important}
+.topbar .top-actions .d1-usage,
+.topbar .top-actions .status,
+.topbar .top-actions #logoutBtn{
+ height:40px!important;
+ min-height:40px!important;
+ border-radius:999px!important;
+ display:flex!important;
+ align-items:center!important;
+ justify-content:center!important;
+ box-sizing:border-box!important;
+}
+.topbar .top-actions .d1-usage{padding:5px 12px!important}
+.topbar .top-actions .status{padding:0 13px!important;white-space:nowrap!important}
+.topbar .top-actions #logoutBtn{padding:0 15px!important;white-space:nowrap!important}
+.topbar .top-actions .avatar{
+ width:36px!important;height:36px!important;min-width:36px!important;
+ border-radius:50%!important;display:grid!important;place-items:center!important;
+ align-self:center!important;
+}
+@media(max-width:760px){
+ .topbar .top-actions .d1-usage{height:40px!important;min-height:40px!important;width:40px!important;min-width:40px!important;flex:0 0 40px!important;padding:0!important;border-radius:50%!important}
+ .topbar .top-actions #logoutBtn{height:36px!important;min-height:36px!important;padding:0 12px!important;border-radius:999px!important}
+}
+
 </style>
 <link rel="icon" type="image/png" sizes="32x32" href="./favicon.png">
 <link rel="shortcut icon" type="image/png" href="./favicon.png">
