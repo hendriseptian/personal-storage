@@ -509,6 +509,14 @@ button,input,select{font-family:inherit}
 #filesPanel tbody tr:hover{background:#17263a!important}
 #filesPanel tbody tr.folder-entry{background:#111d2e}
 #filesPanel tbody tr.folder-entry:hover{background:#1a2b42!important}
+/* Staggered reveal for file and folder rows in the explorer. */
+@keyframes psStaggerReveal{
+ from{opacity:0;transform:translate3d(0,10px,0) scale(.98);filter:blur(2px)}
+ to{opacity:1;transform:translate3d(0,0,0) scale(1);filter:blur(0)}
+}
+#filesPanel tbody tr.ps-stagger-item{animation:psStaggerReveal .3s cubic-bezier(.2,.75,.25,1) both;will-change:opacity,transform,filter}
+@media(prefers-reduced-motion:reduce){#filesPanel tbody tr.ps-stagger-item{animation:none!important;will-change:auto}}
+
 #filesPanel .tag{font-size:9px!important;padding:3px 7px!important;border:1px solid #294665}
 #filesPanel .grid-file-name{font-size:11px!important;color:#e2eaf6!important}
 #filesPanel .grid-file-meta{font-size:9px!important;color:#8194ae!important}
@@ -1437,6 +1445,16 @@ function fileTypeBadge(filename){
  return '<span class="file-type-icon file-type-'+g.type+'" title="'+g.label+(ext?' · .'+esc(ext):'')+'" aria-label="'+g.label+'">'+art[g.type]+'</span>';
 }
 function sortFileRows(rows){const getExt=name=>{const n=String(name||"").toLowerCase();const i=n.lastIndexOf(".");return i>0?n.slice(i+1):"";};return [...rows].sort((a,b)=>{let cmp=0;if(fileSortKey==="date"){cmp=String(a.uploaded_at||"").localeCompare(String(b.uploaded_at||""));}else if(fileSortKey==="size"){cmp=Number(a.file_size||0)-Number(b.file_size||0);}else if(fileSortKey==="type"){cmp=getExt(a.original_filename).localeCompare(getExt(b.original_filename))||String(a.original_filename||"").localeCompare(String(b.original_filename||""),undefined,{numeric:true,sensitivity:"base"});}else{cmp=String(a.original_filename||"").localeCompare(String(b.original_filename||""),undefined,{numeric:true,sensitivity:"base"});}return fileSortDirection==="asc"?cmp:-cmp;});}
+function applyExplorerStagger(tbody){
+ if(!tbody||window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+ const rows=Array.from(tbody.querySelectorAll("tr")).filter(row=>!row.querySelector(".empty"));
+ rows.forEach((row,index)=>{
+  row.classList.remove("ps-stagger-item");
+  row.style.animationDelay=Math.min(index*50,600)+"ms";
+  void row.offsetWidth;
+  row.classList.add("ps-stagger-item");
+ });
+}
 async function loadArchive(){
  const q=$("searchInput").value.trim().toLowerCase(),data=await api("/api/archive");
  const folders=(data.folders||[]).filter(x=>!q||String(x.folder_path||"").toLowerCase().includes(q));
@@ -1446,6 +1464,7 @@ async function loadArchive(){
  files.forEach(f=>{html+='<tr><td></td><td>'+fileTypeBadge(f.original_filename)+'<strong>'+esc(f.original_filename)+'</strong><span class="grid-file-meta">'+fmtBytes(f.file_size)+'</span></td><td>'+esc(f.folder_path||"Root")+'</td><td>'+fmtBytes(f.file_size)+'</td><td>'+esc(formatJakartaDateTime(f.archived_at))+'</td><td><span class="tag">Archived files</span></td><td><button class="btn restore-file-btn" data-id="'+Number(f.id)+'" type="button">↶ Restore</button></td></tr>';});
  $("fileCountTag").textContent=(folders.length+files.length)+" archived items";
  body.innerHTML=html||'<tr><td colspan="7"><div class="empty"><strong>Archive is empty</strong><span>Archived files and folders will appear here.</span></div></td></tr>';
+ applyExplorerStagger(body);
  body.querySelectorAll(".restore-file-btn").forEach(b=>b.addEventListener("click",async()=>{try{const r=await api("/api/archive/files/"+Number(b.dataset.id)+"/restore",{method:"POST"});toast(r.message);await loadArchive();}catch(e){toast(e.message,true);}}));
  body.querySelectorAll(".restore-folder-btn").forEach(b=>b.addEventListener("click",async()=>{try{const r=await api("/api/archive/folders/"+Number(b.dataset.id)+"/restore",{method:"POST"});toast(r.message);await loadArchive();await loadFolders();}catch(e){toast(e.message,true);}}));
 }
@@ -1463,6 +1482,7 @@ async function loadFiles(){
   $("fileCountTag").textContent=directory.length+" folders";
   directory.forEach(f=>{html+='<tr class="folder-entry" data-folder-path="'+esc(f.folder_path)+'"><td></td><td><span class="folder-entry-icon">📁</span>'+esc(f.folder_name)+'</td><td>'+esc(f.folder_path)+'</td><td>—</td><td>—</td><td><span class="tag">'+Number(f.file_count||0)+' files</span></td><td class="action-cell"><span class="action-inline"><button class="folder-open-link" type="button" title="Open folder">Open ›</button><details class="action-menu"><summary title="More folder actions" aria-label="More folder actions">⋯</summary><div class="action-menu-pop"><button class="btn archive-folder-btn" data-id="'+Number(f.id)+'" type="button">Archive</button></div></details></span></td></tr>';});
   body.innerHTML=html||'<tr><td colspan="7"><div class="empty">No folders found. Create a folder to get started.</div></td></tr>';
+ applyExplorerStagger(body);
   body.querySelectorAll(".folder-entry").forEach(row=>row.addEventListener("click",()=>openFolder(row.dataset.folderPath)));
  body.querySelectorAll(".folder-open-link").forEach(b=>b.addEventListener("click",e=>{e.stopPropagation();const row=b.closest(".folder-entry");if(row)openFolder(row.dataset.folderPath);}));
  body.querySelectorAll(".action-menu>summary").forEach(s=>s.addEventListener("click",e=>e.stopPropagation()));
