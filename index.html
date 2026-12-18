@@ -1375,6 +1375,42 @@ body{background:radial-gradient(ellipse at 72% -15%,#17345a 0%,transparent 42%),
 #fileTable td.action-cell .action-inline{justify-content:flex-end!important}
 #fileTable td.action-cell .action-menu{margin-left:auto!important}
 
+
+/* Consistent icon column and aligned labels for folders and files. */
+#fileTable tr.folder-entry td:nth-child(2),
+#fileTable tr.file-entry td:nth-child(2){
+ display:flex!important;align-items:center!important;gap:9px!important;
+ min-height:54px!important;box-sizing:border-box!important;
+}
+#fileTable tr.folder-entry td:nth-child(2) .folder-entry-icon,
+#fileTable tr.file-entry td:nth-child(2) .file-type-icon{
+ display:inline-flex!important;align-items:center!important;justify-content:center!important;
+ width:40px!important;height:40px!important;min-width:40px!important;max-width:40px!important;
+ flex:0 0 40px!important;margin:0!important;float:none!important;
+ box-sizing:border-box!important;
+}
+#fileTable tr.folder-entry td:nth-child(2) .folder-entry-icon{
+ font-size:30px!important;line-height:1!important;
+}
+#fileTable tr.file-entry td:nth-child(2) .file-type-icon svg{
+ display:block!important;width:40px!important;height:40px!important;
+ max-width:40px!important;max-height:40px!important;
+}
+#fileTable tr.file-entry td:nth-child(2) .grid-file-name{
+ display:inline-block!important;align-self:center!important;margin:0!important;
+ line-height:1.35!important;min-width:0!important;
+}
+@media(max-width:680px){
+ #fileTable tr.folder-entry td:nth-child(2),
+ #fileTable tr.file-entry td:nth-child(2){gap:8px!important;min-height:48px!important}
+ #fileTable tr.folder-entry td:nth-child(2) .folder-entry-icon,
+ #fileTable tr.file-entry td:nth-child(2) .file-type-icon{
+  width:34px!important;height:34px!important;min-width:34px!important;max-width:34px!important;flex-basis:34px!important;
+ }
+ #fileTable tr.folder-entry td:nth-child(2) .folder-entry-icon{font-size:26px!important}
+ #fileTable tr.file-entry td:nth-child(2) .file-type-icon svg{width:34px!important;height:34px!important;max-width:34px!important;max-height:34px!important}
+}
+
 </style>
 <link rel="icon" type="image/png" sizes="32x32" href="./favicon.png">
 <link rel="shortcut icon" type="image/png" href="./favicon.png">
