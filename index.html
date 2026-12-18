@@ -677,12 +677,12 @@ button:disabled{cursor:not-allowed!important}
 @media(max-width:650px){.explorer-toolbar{gap:6px!important;padding:7px 0 10px!important}.explorer-toolbar .explorer-breadcrumb{min-height:35px!important;padding:6px 8px!important;font-size:11px!important}.explorer-toolbar .explorer-breadcrumb button{font-size:10px!important}.explorer-toolbar .nav-icon-btn{width:34px!important;height:34px!important;min-width:34px!important;min-height:34px!important;border-radius:9px!important}.explorer-toolbar .nav-icon-btn svg{width:16px!important;height:16px!important}}
 
 /* Latest user-provided glossy sidebar icon set (7-frame WebP sprite). */
-.nav .ico{display:inline-block!important;flex:0 0 30px!important;width:30px!important;height:30px!important;border-radius:8px!important;background-image:url("./assets/sidebar-icons.webp")!important;background-repeat:no-repeat!important;background-size:700% 100%!important;background-position:0 0!important;box-shadow:0 2px 7px #0003!important;vertical-align:middle!important}
+.nav .ico{display:inline-block!important;flex:0 0 30px!important;width:30px!important;min-width:30px!important;height:30px!important;min-height:30px!important;border-radius:8px!important;background-color:transparent!important;background-image:url("./assets/sidebar-icons.webp")!important;background-repeat:no-repeat!important;background-size:700% 100%!important;background-position:0 0!important;box-shadow:none!important;vertical-align:middle!important;overflow:hidden!important}
 .nav .icon-dashboard{background-position:0 0!important}.nav .icon-all-files{background-position:16.6667% 0!important}.nav .icon-folders{background-position:33.3333% 0!important}.nav .icon-recent{background-position:50% 0!important}.nav .icon-archive{background-position:66.6667% 0!important}.nav .icon-reports{background-position:83.3333% 0!important}.nav .icon-telegram{background-position:100% 0!important}
 .nav button{gap:12px!important;min-height:44px!important}
 .nav button.active{background:linear-gradient(100deg,#17345a 0%,#172b4b 100%)!important;box-shadow:inset 3px 0 #59b9ff,0 0 0 1px #2c5d91!important}
-.app.sidebar-collapsed .nav .ico{width:30px!important;height:30px!important;flex-basis:30px!important}
-@media(max-width:700px){.app.mobile-nav-open .sidebar .nav button .ico{width:30px!important;height:30px!important;flex-basis:30px!important}}
+.app.sidebar-collapsed .nav .ico,.app.sidebar-collapsed .nav button .ico{display:block!important;width:30px!important;min-width:30px!important;height:30px!important;min-height:30px!important;flex:0 0 30px!important;font-size:0!important;line-height:0!important;opacity:1!important;visibility:visible!important}
+@media(max-width:700px){.app.mobile-nav-open .sidebar .nav button .ico{display:block!important;width:30px!important;min-width:30px!important;height:30px!important;min-height:30px!important;flex:0 0 30px!important}}
 </style><link rel="icon" type="image/png" sizes="32x32" href="./favicon.png">
 <link rel="shortcut icon" href="./favicon.png">
 </head>
