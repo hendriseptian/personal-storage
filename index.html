@@ -1099,6 +1099,19 @@ button:disabled{cursor:not-allowed!important}
 .explorer-toolbar .nav-refresh-btn:hover{color:#fff!important}
 .explorer-toolbar .nav-refresh-btn svg{stroke-width:1.8!important;stroke-linecap:round!important;stroke-linejoin:round!important}
 
+
+/* Enlarge header brand typography only; keep the header dimensions unchanged. */
+.topbar .topbar-brand>strong{
+ font-size:19px!important;line-height:1.12!important;letter-spacing:.025em!important;
+}
+.topbar .topbar-brand>span{
+ font-size:14px!important;line-height:1.15!important;
+}
+@media(max-width:680px){
+ .topbar .topbar-brand>strong{font-size:11px!important;line-height:1.1!important}
+ .topbar .topbar-brand>span{font-size:10px!important;line-height:1.1!important}
+}
+
 </style>
 <link rel="icon" type="image/png" sizes="32x32" href="./favicon.png">
 <link rel="shortcut icon" type="image/png" href="./favicon.png">
