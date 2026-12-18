@@ -1006,6 +1006,83 @@ button:disabled{cursor:not-allowed!important}
  .topbar .top-actions .status:not(.ok):after{background:#f2bd4d;box-shadow:0 0 6px rgba(242,189,77,.8)}
 }
 
+
+/* Refined mobile header: restore product identity and match backend indicator to D1 ring. */
+@media(max-width:680px){
+ .topbar{
+  display:flex!important;align-items:center!important;justify-content:space-between!important;
+  flex-wrap:nowrap!important;gap:7px!important;padding:0 9px!important;
+  min-width:0!important;overflow:hidden!important;
+ }
+ .topbar>div:first-child{
+  display:flex!important;align-items:center!important;gap:7px!important;
+  flex:1 1 auto!important;width:auto!important;min-width:0!important;
+ }
+ .topbar .mobile-menu{flex:0 0 30px!important;width:30px!important;min-width:30px!important}
+ .topbar .topbar-brand{
+  display:flex!important;flex:1 1 auto!important;width:auto!important;min-width:0!important;
+  flex-direction:column!important;align-items:flex-start!important;justify-content:center!important;
+  gap:2px!important;overflow:hidden!important;white-space:normal!important;
+ }
+ .topbar .topbar-brand>strong{
+  display:block!important;max-width:100%!important;overflow:hidden!important;
+  white-space:nowrap!important;text-overflow:ellipsis!important;font-size:9px!important;
+  line-height:1.1!important;letter-spacing:.035em!important;
+ }
+ .topbar .topbar-brand>span{
+  display:block!important;max-width:100%!important;overflow:hidden!important;
+  white-space:nowrap!important;text-overflow:ellipsis!important;font-size:8px!important;line-height:1.1!important;
+ }
+ .topbar .top-actions{
+  display:flex!important;align-items:center!important;justify-content:flex-end!important;
+  flex:0 0 auto!important;min-width:0!important;gap:6px!important;
+ }
+ .topbar .top-actions .d1-usage{
+  display:flex!important;flex:0 0 40px!important;width:40px!important;min-width:40px!important;
+  height:40px!important;min-height:40px!important;padding:0!important;border-radius:50%!important;
+  align-items:center!important;justify-content:center!important;overflow:hidden!important;
+ }
+ .topbar .top-actions .d1-usage-copy{display:none!important}
+ .topbar .top-actions .d1-usage-icon{width:34px!important;height:34px!important;flex:0 0 34px!important}
+ .topbar .top-actions .status{
+  display:block!important;position:relative!important;flex:0 0 40px!important;
+  width:40px!important;min-width:40px!important;height:40px!important;min-height:40px!important;
+  box-sizing:border-box!important;padding:0!important;margin:0!important;
+  border:2px solid #293b50!important;border-radius:50%!important;
+  background:#111e2e!important;color:transparent!important;
+  font-size:0!important;line-height:0!important;overflow:hidden!important;white-space:nowrap!important;
+ }
+ .topbar .top-actions .status:after{
+  content:"";position:absolute;left:50%;top:50%;width:9px;height:9px;
+  border-radius:50%;transform:translate(-50%,-50%);background:#39d99a;
+  box-shadow:0 0 8px rgba(57,217,154,.8);
+ }
+ .topbar .top-actions .status:not(.ok){border-color:#594b2c!important;background:#292315!important}
+ .topbar .top-actions .status:not(.ok):after{
+  background:#f2bd4d;box-shadow:0 0 8px rgba(242,189,77,.75);
+ }
+ .topbar .top-actions #logoutBtn{
+  flex:0 0 auto!important;height:36px!important;min-height:36px!important;
+  padding:0 11px!important;white-space:nowrap!important;font-size:11px!important;
+ }
+ .topbar .top-actions .avatar{
+  flex:0 0 36px!important;width:36px!important;height:36px!important;
+ }
+}
+@media(max-width:380px){
+ .topbar{gap:5px!important;padding:0 7px!important}
+ .topbar>div:first-child{gap:5px!important}
+ .topbar .top-actions{gap:4px!important}
+ .topbar .top-actions .d1-usage,.topbar .top-actions .status{
+  flex-basis:34px!important;width:34px!important;min-width:34px!important;
+  height:34px!important;min-height:34px!important;
+ }
+ .topbar .top-actions .d1-usage-icon{width:29px!important;height:29px!important;flex-basis:29px!important}
+ .topbar .top-actions #logoutBtn{height:32px!important;min-height:32px!important;padding:0 8px!important;font-size:10px!important}
+ .topbar .top-actions .avatar{width:32px!important;height:32px!important;min-width:32px!important;flex-basis:32px!important}
+ .topbar .top-actions .status:after{width:8px!important;height:8px!important}
+}
+
 </style>
 <link rel="icon" type="image/png" sizes="32x32" href="./favicon.png">
 <link rel="shortcut icon" type="image/png" href="./favicon.png">
