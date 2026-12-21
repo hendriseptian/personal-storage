@@ -1702,6 +1702,92 @@ body{background:radial-gradient(ellipse at 72% -15%,#17345a 0%,transparent 42%),
   }
 }
 
+
+/* ===== TABLET / IPAD FILE ROW ALIGNMENT =====
+   Keep the filename TD in native table layout. Flex belongs only on its
+   inner icon/content wrappers; making a TD flex breaks row borders/heights. */
+@media (min-width:681px){
+  #filesPanel .table-wrap{
+    width:100%!important;
+    max-width:100%!important;
+    overflow-x:auto!important;
+    overflow-y:auto!important;
+    -webkit-overflow-scrolling:touch!important;
+  }
+  #filesPanel .table-wrap > table{
+    display:table!important;
+    width:100%!important;
+    min-width:680px!important;
+    table-layout:auto!important;
+    border-collapse:collapse!important;
+  }
+  #filesPanel .table-wrap > table > thead{display:table-header-group!important}
+  #filesPanel .table-wrap > table > thead > tr{display:table-row!important}
+  #filesPanel .table-wrap > table > thead > tr > th{
+    display:table-cell!important;
+    vertical-align:middle!important;
+    box-sizing:border-box!important;
+    white-space:nowrap!important;
+  }
+  #filesPanel .table-wrap > table > tbody#fileTable{
+    display:table-row-group!important;
+    width:auto!important;
+  }
+  #filesPanel .table-wrap > table > tbody#fileTable > tr{
+    display:table-row!important;
+    width:auto!important;
+    min-width:0!important;
+    height:auto!important;
+  }
+  #filesPanel .table-wrap > table > tbody#fileTable > tr > td{
+    display:table-cell!important;
+    float:none!important;
+    position:static!important;
+    box-sizing:border-box!important;
+    vertical-align:middle!important;
+    height:auto!important;
+    min-height:0!important;
+    padding:13px 10px!important;
+    border-bottom:1px solid #1e2b41!important;
+    background:transparent!important;
+  }
+  #filesPanel .table-wrap > table > tbody#fileTable > tr > td:nth-child(2){
+    display:table-cell!important;
+    min-width:190px!important;
+    height:auto!important;
+    padding:13px 10px!important;
+    white-space:normal!important;
+  }
+  #filesPanel #fileTable .file-type-icon,
+  #filesPanel #fileTable .folder-entry-icon{
+    display:inline-flex!important;
+    float:none!important;
+    vertical-align:middle!important;
+    margin:0 9px 0 0!important;
+  }
+  #filesPanel #fileTable .grid-file-copy{
+    display:inline-flex!important;
+    flex-direction:column!important;
+    vertical-align:middle!important;
+    width:auto!important;
+    max-width:calc(100% - 54px)!important;
+    min-width:0!important;
+  }
+  #filesPanel #fileTable .grid-file-name,
+  #filesPanel #fileTable .grid-file-path{
+    display:block!important;
+    width:auto!important;
+    max-width:100%!important;
+    min-width:0!important;
+    white-space:normal!important;
+    overflow-wrap:anywhere!important;
+  }
+  #filesPanel #fileTable td.action-cell{
+    white-space:nowrap!important;
+    vertical-align:middle!important;
+  }
+}
+
 </style>
 <link rel="icon" type="image/png" sizes="32x32" href="./favicon.png">
 <link rel="shortcut icon" type="image/png" href="./favicon.png">
