@@ -1530,6 +1530,63 @@ body{background:radial-gradient(ellipse at 72% -15%,#17345a 0%,transparent 42%),
  #filesPanel #fileTable .file-type-icon{vertical-align:middle!important}
 }
 
+
+/* Mobile table alignment: keep header and body on the same fixed column grid.
+   The file-name cell must remain a table-cell (not flex), otherwise its width
+   no longer participates in the table column calculation. */
+@media(max-width:680px){
+ #filesPanel .table-wrap{
+  width:100%!important;max-width:100%!important;
+  overflow-x:auto!important;overflow-y:hidden!important;
+  -webkit-overflow-scrolling:touch!important;
+  touch-action:pan-x pan-y!important;
+  overscroll-behavior-x:contain!important;
+ }
+ #filesPanel table#fileTable{
+  display:table!important;width:960px!important;min-width:960px!important;
+  max-width:none!important;table-layout:fixed!important;
+  border-collapse:separate!important;border-spacing:0!important;
+ }
+ #filesPanel table#fileTable thead{display:table-header-group!important}
+ #filesPanel table#fileTable tbody{display:table-row-group!important;width:auto!important}
+ #filesPanel table#fileTable thead tr,
+ #filesPanel table#fileTable tbody tr{display:table-row!important;width:auto!important}
+ #filesPanel table#fileTable thead th,
+ #filesPanel table#fileTable tbody tr td{
+  display:table-cell!important;box-sizing:border-box!important;
+  vertical-align:middle!important;min-height:0!important;
+ }
+ #filesPanel table#fileTable th:nth-child(1),
+ #filesPanel table#fileTable td:nth-child(1){width:42px!important;min-width:42px!important}
+ #filesPanel table#fileTable th:nth-child(2),
+ #filesPanel table#fileTable td:nth-child(2){
+  width:260px!important;min-width:260px!important;max-width:260px!important;
+  white-space:normal!important;
+ }
+ #filesPanel table#fileTable th:nth-child(3),
+ #filesPanel table#fileTable td:nth-child(3){
+  width:300px!important;min-width:300px!important;max-width:300px!important;
+  white-space:normal!important;overflow-wrap:anywhere!important;
+ }
+ #filesPanel table#fileTable th:nth-child(4),
+ #filesPanel table#fileTable td:nth-child(4){width:82px!important;min-width:82px!important;white-space:nowrap!important}
+ #filesPanel table#fileTable th:nth-child(5),
+ #filesPanel table#fileTable td:nth-child(5){width:130px!important;min-width:130px!important;white-space:nowrap!important}
+ #filesPanel table#fileTable th:nth-child(6),
+ #filesPanel table#fileTable td:nth-child(6){width:78px!important;min-width:78px!important;white-space:nowrap!important}
+ #filesPanel table#fileTable th:nth-child(7),
+ #filesPanel table#fileTable td:nth-child(7){width:88px!important;min-width:88px!important;white-space:nowrap!important}
+ #filesPanel table#fileTable tbody tr.folder-entry td:nth-child(2),
+ #filesPanel table#fileTable tbody tr.file-entry td:nth-child(2){
+  display:table-cell!important;min-height:0!important;
+  padding:12px 10px!important;overflow:visible!important;
+ }
+ #filesPanel table#fileTable tbody tr.folder-entry td:nth-child(2) .folder-entry-icon,
+ #filesPanel table#fileTable tbody tr.file-entry td:nth-child(2) .file-type-icon{
+  vertical-align:middle!important;
+ }
+}
+
 </style>
 <link rel="icon" type="image/png" sizes="32x32" href="./favicon.png">
 <link rel="shortcut icon" type="image/png" href="./favicon.png">
