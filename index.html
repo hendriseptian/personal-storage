@@ -1487,6 +1487,49 @@ body{background:radial-gradient(ellipse at 72% -15%,#17345a 0%,transparent 42%),
  #filesPanel #fileTable .folder-directory-pager td{display:block!important}
 }
 
+
+/* Mobile: keep the complete file table horizontally scrollable so all details remain accessible. */
+@media(max-width:680px){
+ #filesPanel .table-wrap{
+  display:block!important;width:100%!important;max-width:100%!important;
+  overflow-x:auto!important;overflow-y:hidden!important;
+  -webkit-overflow-scrolling:touch!important;touch-action:pan-x pan-y!important;
+  overscroll-behavior-x:contain!important;
+ }
+ #filesPanel #fileTable{
+  display:table!important;width:100%!important;min-width:860px!important;
+  table-layout:auto!important;border-collapse:separate!important;border-spacing:0!important;
+ }
+ #filesPanel #fileTable thead{display:table-header-group!important}
+ #filesPanel #fileTable tbody{display:table-row-group!important;width:auto!important}
+ #filesPanel #fileTable tbody tr{
+  display:table-row!important;width:auto!important;min-width:0!important;
+  overflow:visible!important;border-radius:0!important;
+ }
+ #filesPanel #fileTable tbody tr td{
+  display:table-cell!important;width:auto!important;max-width:none!important;
+  min-width:0!important;min-height:0!important;vertical-align:middle!important;
+  padding:12px 10px!important;overflow:visible!important;
+ }
+ #filesPanel #fileTable thead tr{display:table-row!important}
+ #filesPanel #fileTable thead th{display:table-cell!important;white-space:nowrap!important}
+ #filesPanel #fileTable tbody tr td:first-child{width:42px!important;text-align:center!important}
+ #filesPanel #fileTable tbody tr td:nth-child(2){min-width:230px!important;max-width:300px!important}
+ #filesPanel #fileTable tbody tr td:nth-child(3){display:table-cell!important;min-width:240px!important;max-width:320px!important}
+ #filesPanel #fileTable tbody tr td:nth-child(4),
+ #filesPanel #fileTable tbody tr td:nth-child(5),
+ #filesPanel #fileTable tbody tr td:nth-child(6){display:table-cell!important;white-space:nowrap!important}
+ #filesPanel #fileTable tbody tr td.action-cell{
+  display:table-cell!important;width:88px!important;min-width:88px!important;
+  text-align:center!important;white-space:nowrap!important;
+ }
+ #filesPanel #fileTable .grid-file-copy{display:inline-flex!important;vertical-align:middle!important;min-width:0!important;width:auto!important}
+ #filesPanel #fileTable .grid-file-name{display:block!important;min-width:0!important;white-space:normal!important}
+ #filesPanel #fileTable .grid-file-path{display:none!important}
+ #filesPanel #fileTable .folder-entry-icon,
+ #filesPanel #fileTable .file-type-icon{vertical-align:middle!important}
+}
+
 </style>
 <link rel="icon" type="image/png" sizes="32x32" href="./favicon.png">
 <link rel="shortcut icon" type="image/png" href="./favicon.png">
