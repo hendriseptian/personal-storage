@@ -367,7 +367,7 @@ async function api(req, env) {
     const result=await env.DB.prepare("SELECT s.id,s.expires_at,s.created_at,s.revoked_at,m.display_name,COUNT(f.file_id) AS file_count FROM project_share_links s LEFT JOIN project_share_link_meta m ON m.share_id=s.id LEFT JOIN project_share_link_files f ON f.share_id=s.id GROUP BY s.id ORDER BY s.created_at DESC LIMIT 100").all();
     return reply({items:result.results||[]});
   }
-  const shareUrlMatch=u.pathname.match(/^\\/api\\/share-links\\/(\\d+)\\/url$/);
+  const shareUrlMatch=u.pathname.match(/^\/api\/share-links\/(\d+)\/url$/);
   if(m==="GET"&&shareUrlMatch){
     const id=Number(shareUrlMatch[1]);
     const share=await env.DB.prepare("SELECT s.expires_at,s.revoked_at,m.token_ciphertext FROM project_share_links s LEFT JOIN project_share_link_meta m ON m.share_id=s.id WHERE s.id=?").bind(id).first();
