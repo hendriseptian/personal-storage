@@ -2087,7 +2087,7 @@ function renderFolderTree(){
  grid.innerHTML="";
  const roots=["PROJECT STORAGE","PERSONAL STORAGE","IPAD STORAGE","IPHONE STORAGE"],rootSet=new Set(roots);
  const rootPath=roots.find(x=>allFolders.some(f=>f.folder_path===x))||"PROJECT STORAGE";
- if(!activeFolder||!allFolders.some(f=>f.folder_path===activeFolder)){activeFolder=rootPath;expandedFolders.add(rootPath);}
+ if(!activeFolder||!allFolders.some(f=>f.folder_path===activeFolder)){activeFolder=rootPath;}
  const childrenByParent=new Map(),folderByPath=new Map();
  for(const f of allFolders){
   const path=String(f.folder_path||"");if(!path)continue;
