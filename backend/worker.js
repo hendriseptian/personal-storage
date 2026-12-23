@@ -5,7 +5,7 @@
  * Variables: ALLOWED_ORIGIN, TELEGRAM_CHAT_ID, TELEGRAM_TOPIC_ID
  * Secrets: VAULT_PASSWORD, SESSION_SECRET, TELEGRAM_BOT_TOKEN
  */
-const VERSION = "1.18.0";
+const VERSION = "1.19.0";
 const MAX_FILE = 20 * 1024 * 1024;
 const SESSION_TTL = 30 * 24 * 60 * 60;
 const STORAGE_TOPICS=Object.freeze({"PROJECT STORAGE":93,"PERSONAL STORAGE":2615,"IPAD STORAGE":2616,"IPHONE STORAGE":2617});
@@ -48,6 +48,28 @@ async function sign(payload, secret) {
 async function hashShareToken(token) {
   const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(token));
   return [...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,"0")).join("");
+}
+async function shareEncryptionKey(secret) {
+  const material=await crypto.subtle.digest("SHA-256",new TextEncoder().encode("personal-storage-share-url-v1:"+secret));
+  return crypto.subtle.importKey("raw",material,{name:"AES-GCM"},false,["encrypt","decrypt"]);
+}
+function unb64(value) {
+  const normalized=String(value||"").replace(/-/g,"+").replace(/_/g,"/");
+  const padded=normalized+"=".repeat((4-normalized.length%4)%4);
+  const raw=atob(padded);return Uint8Array.from(raw,c=>c.charCodeAt(0));
+}
+async function encryptShareToken(token,secret) {
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const key=await shareEncryptionKey(secret);
+  const cipher=await crypto.subtle.encrypt({name:"AES-GCM",iv},key,new TextEncoder().encode(token));
+  return b64(iv)+"."+b64(cipher);
+}
+async function decryptShareToken(value,secret) {
+  const parts=String(value||"").split(".");
+  if(parts.length!==2)throw new Error("Stored share URL is unavailable.");
+  const key=await shareEncryptionKey(secret);
+  const plain=await crypto.subtle.decrypt({name:"AES-GCM",iv:unb64(parts[0])},key,unb64(parts[1]));
+  return new TextDecoder().decode(plain);
 }
 async function issueToken(env) {
   const payload = b64(new TextEncoder().encode(JSON.stringify({sub:"owner",exp:Math.floor(Date.now()/1000)+SESSION_TTL})));
@@ -336,13 +358,29 @@ async function api(req, env) {
     const expiresAt=new Date(Date.now()+seconds*1000).toISOString();
     const inserted=await env.DB.prepare("INSERT INTO project_share_links(token_hash,expires_at) VALUES(?,?)").bind(tokenHash,expiresAt).run();
     const shareId=Number(inserted.meta?.last_row_id);if(!shareId)return reply({error:"Failed to create share link."},500);
-    await env.DB.prepare("INSERT INTO project_share_link_meta(share_id,display_name) VALUES(?,?)").bind(shareId,displayName).run();
+    const encryptedToken=await encryptShareToken(shareToken,env.SESSION_SECRET);
+    await env.DB.prepare("INSERT INTO project_share_link_meta(share_id,display_name,token_ciphertext) VALUES(?,?,?)").bind(shareId,displayName,encryptedToken).run();
     for(const id of ids)await env.DB.prepare("INSERT INTO project_share_link_files(share_id,file_id) VALUES(?,?)").bind(shareId,id).run();
     return reply({ok:true,id:shareId,share_url:"https://hendriseptian.github.io/personal-storage/share.html?t="+shareToken,expires_at:expiresAt,file_count:ids.length});
   }
   if(m==="GET"&&u.pathname==="/api/share-links"){
     const result=await env.DB.prepare("SELECT s.id,s.expires_at,s.created_at,s.revoked_at,m.display_name,COUNT(f.file_id) AS file_count FROM project_share_links s LEFT JOIN project_share_link_meta m ON m.share_id=s.id LEFT JOIN project_share_link_files f ON f.share_id=s.id GROUP BY s.id ORDER BY s.created_at DESC LIMIT 100").all();
     return reply({items:result.results||[]});
+  }
+  const shareUrlMatch=u.pathname.match(/^\\/api\\/share-links\\/(\\d+)\\/url$/);
+  if(m==="GET"&&shareUrlMatch){
+    const id=Number(shareUrlMatch[1]);
+    const share=await env.DB.prepare("SELECT s.expires_at,s.revoked_at,m.token_ciphertext FROM project_share_links s LEFT JOIN project_share_link_meta m ON m.share_id=s.id WHERE s.id=?").bind(id).first();
+    if(!share)return reply({error:"Share link not found."},404);
+    if(share.revoked_at||Date.parse(share.expires_at)<=Date.now())return reply({error:"This share link is expired or revoked."},410);
+    if(!share.token_ciphertext)return reply({error:"This is an older share link. Its original URL cannot be recovered; create a new share link to enable Copy link."},409);
+    try{
+      const shareToken=await decryptShareToken(share.token_ciphertext,env.SESSION_SECRET);
+      return reply({ok:true,share_url:"https://hendriseptian.github.io/personal-storage/share.html?t="+shareToken});
+    }catch(error){
+      console.error("SHARE_URL_DECRYPT_FAILED",String(error?.message||error));
+      return reply({error:"Could not recover this share URL. Check the Worker SESSION_SECRET configuration."},500);
+    }
   }
   const deleteShareHistoryMatch=u.pathname.match(/^\/api\/share-links\/(\d+)\/history$/);
   if(m==="DELETE"&&deleteShareHistoryMatch){
