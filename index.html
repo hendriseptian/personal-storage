@@ -19,6 +19,11 @@ footer{padding:22px 32px;border-top:1px solid var(--line);color:#667894;font-siz
 #shareModal .share-header{display:flex;align-items:center;justify-content:space-between;gap:12px}
 #shareModal .share-header h2{min-width:0;line-height:1.25}
 #shareModal .share-header #shareClose{width:32px;height:32px;min-width:32px;flex-basis:32px}
+
+#shareModal .share-link-actions{display:flex;gap:8px;align-items:stretch;flex:0 0 auto;min-width:190px}
+#shareModal .share-link-actions .btn{flex:1 1 0;width:0;min-width:0;min-height:34px;padding:7px 8px;font-size:11px;line-height:1.2;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center}
+@media(max-width:480px){#shareModal .share-link-actions{min-width:154px;gap:6px}#shareModal .share-link-actions .btn{padding:7px 5px;font-size:10px}}
+
 @media(max-width:480px){#shareModal .modal{padding:20px}#shareModal .share-links-heading{gap:8px}}
 .toast{position:fixed;right:20px;bottom:20px;z-index:30;max-width:min(420px,calc(100vw - 40px));padding:12px 12px 12px 16px;border-radius:10px;background:#183b32;border:1px solid #2b725c;color:#baf3dc;box-shadow:0 10px 35px #0005;display:flex;align-items:flex-start;gap:12px}.toast-message{flex:1;min-width:0;overflow-wrap:anywhere}.toast-close{flex:none;border:0;background:transparent;color:inherit;opacity:.8;font-size:18px;line-height:1;padding:0 2px;cursor:pointer}.toast-close:hover{opacity:1}.toast.bad{background:#3a2026;border-color:#743d48;color:#ffc4c4}.mobile-menu{display:none}.file-picker-input{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important;opacity:0!important;pointer-events:none!important}
 .progress-panel{margin-top:12px;padding:12px;border:1px solid var(--line);background:#0d1728;border-radius:10px}.progress-track{height:9px;background:#263650;border-radius:20px;overflow:hidden;margin:9px 0}.progress-fill{height:100%;width:0;background:linear-gradient(90deg,#397ee8,#45c49a);transition:width .2s}.progress-meta{display:flex;justify-content:space-between;gap:10px;color:var(--muted);font-size:11px}.folder-path{display:block;color:var(--muted);font-size:10px;margin-top:4px;overflow-wrap:anywhere}.folder-card{position:relative}.folder-card .folder-depth{color:#6f91bc;font-size:10px;margin-right:4px}.@media(max-width:1050px){.stats{grid-template-columns:repeat(2,1fr)}.grid-main{grid-template-columns:1fr}.right-stack{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -2214,9 +2219,24 @@ async function loadShareLinks(){
    const expired=Date.parse(x.expires_at)<=Date.now(),revoked=!!x.revoked_at,closed=revoked||expired;
    const status=revoked?"Revoked":expired?"Expired":"Active";
    const label=String(x.display_name||"").trim()||("Untitled share #"+x.id);
-   const action=closed?'<button class="btn danger delete-share" data-id="'+Number(x.id)+'" type="button" title="Delete history">Delete</button>':'<button class="btn danger revoke-share" data-id="'+Number(x.id)+'" type="button">Revoke</button>';
-   return '<div class="activity-item" style="justify-content:space-between;gap:10px"><div style="min-width:0"><strong>'+esc(label)+'</strong><small>'+Number(x.file_count)+' files · expires '+esc(formatJakartaDateTime(x.expires_at,{includeZone:true}))+' · '+status+'</small></div>'+action+'</div>';
+   const action=closed?'<button class="btn danger delete-share" data-id="'+Number(x.id)+'" type="button" title="Delete history">Delete</button>':'<div class="share-link-actions"><button class="btn copy-history-share" data-id="'+Number(x.id)+'" type="button">Copy link</button><button class="btn danger revoke-share" data-id="'+Number(x.id)+'" type="button">Revoke</button></div>';
+   return '<div class="activity-item" style="justify-content:space-between;align-items:center;gap:10px"><div style="min-width:0;flex:1 1 auto"><strong>'+esc(label)+'</strong><small>'+Number(x.file_count)+' files · expires '+esc(formatJakartaDateTime(x.expires_at,{includeZone:true}))+' · '+status+'</small></div>'+action+'</div>';
   }).join("")||'<div class="empty">No share history yet.</div>';
+  box.querySelectorAll(".copy-history-share").forEach(btn=>btn.addEventListener("click",async()=>{
+   const id=Number(btn.dataset.id);if(!Number.isSafeInteger(id)||id<=0)return;
+   btn.disabled=true;const original=btn.textContent;btn.textContent="Copying…";
+   try{
+    const result=await api("/api/share-links/"+id+"/url");
+    if(!result.share_url)throw new Error("Share URL is not available.");
+    try{await navigator.clipboard.writeText(result.share_url);}
+    catch{
+     const field=document.createElement("textarea");field.value=result.share_url;field.setAttribute("readonly","");field.style.position="fixed";field.style.opacity="0";document.body.appendChild(field);field.select();
+     const copied=document.execCommand("copy");field.remove();if(!copied)throw new Error("Clipboard access was blocked. Please allow clipboard access and try again.");
+    }
+    toast("Share link copied.");
+   }catch(e){toast(e.message,true);}
+   finally{btn.disabled=false;btn.textContent=original;}
+  }));
   box.querySelectorAll(".revoke-share").forEach(btn=>btn.addEventListener("click",async()=>{
    if(!confirm("Revoke this share link? Recipients will no longer be able to download the files."))return;
    btn.disabled=true;try{await api("/api/share-links/"+Number(btn.dataset.id),{method:"DELETE"});toast("Share link revoked successfully.");await loadShareLinks();}catch(e){toast(e.message,true);btn.disabled=false;}
